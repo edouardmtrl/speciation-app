@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Speciation Diagrams — Day 1 Short Course</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root {
+    --fg: #1a1a1a;
+    --muted: #555;
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --accent: #1f3864;
+    --accent-light: #2e75b6;
+    --border: #d8d8d8;
+    --warn-bg: #fff4e5;
+    --warn-border: #f0b97a;
+    --info-bg: #e8f1fb;
+    --info-border: #8fb8e0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+    line-height: 1.5;
+  }
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 18px 24px;
+  }
+  header h1 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+  header p  { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.85; }
+  main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .panel h2 {
+    margin: 0 0 12px;
+    font-size: 0.95rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .system-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .system-list li {
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.92rem;
+    margin-bottom: 4px;
+    border: 1px solid transparent;
+  }
+  .system-list li:hover { background: #f0f4fa; }
+  .system-list li.active {
+    background: var(--accent-light);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .controls { margin-top: 16px; }
+  .controls label {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin: 10px 0 4px;
+  }
+  .controls input[type="range"] { width: 100%; }
+  .controls .val {
+    font-family: ui-monospace, monospace;
+    font-size: 0.85rem;
+    color: var(--fg);
+  }
+  #chart { width: 100%; height: 540px; }
+  .notes {
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin-top: 12px;
+  }
+  .warning {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin-top: 12px;
+    font-size: 0.88rem;
+  }
+  .info {
+    background: var(--info-bg);
+    border: 1px solid var(--info-border);
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin-top: 12px;
+    font-size: 0.88rem;
+  }
+  details {
+    margin-top: 14px;
+    font-size: 0.85rem;
+  }
+  details summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  table.constants {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 0.82rem;
+  }
+  table.constants th, table.constants td {
+    text-align: left;
+    padding: 4px 8px;
+    border-bottom: 1px solid #eee;
+  }
+  table.constants th {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  footer {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 16px 24px 32px;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Speciation Diagrams</h1>
+  <p>Day 1 — Complexation Chemistry &amp; Chloride Hydrometallurgy</p>
+</header>
+
+<main>
+  <aside class="panel">
+    <h2>Systems</h2>
+    <ul class="system-list" id="systemList">
+      {% for sid, s in systems.items() %}
+        <li data-system="{{ sid }}">{{ s.title | safe }}</li>
+      {% endfor %}
+    </ul>
+
+    <div class="controls" id="controls"></div>
+  </aside>
+
+  <section class="panel">
+    <div id="chart"></div>
+    <div id="messages"></div>
+    <div class="notes" id="notes"></div>
+    <details id="constantsDetails">
+      <summary>Constants used</summary>
+      <table class="constants" id="constantsTable"></table>
+    </details>
+  </section>
+</main>
+
+<footer>
+  Calculations use the excess-ligand approximation throughout. Constants are simplified teaching values
+  at 25&nbsp;&deg;C; see course packet appendix for caveats. A warning banner appears where the
+  approximation is dubious.
+</footer>
+
+<script>
+const SYSTEMS = {{ systems | tojson }};
+
+let currentSystem = "cd_cl";
+let currentTotalMetal = Math.pow(10, SYSTEMS[currentSystem].default_total_metal_log);
+let currentFreeCl = SYSTEMS[currentSystem].default_cl || 1.0;
+
+function buildControls() {
+  const s = SYSTEMS[currentSystem];
+  const c = document.getElementById("controls");
+  let html = `
+    <label>Total metal concentration (M)</label>
+    <input type="range" id="totalMetal" min="-6" max="0" step="0.1"
+           value="${Math.log10(currentTotalMetal).toFixed(1)}">
+    <div class="val" id="totalMetalVal"></div>
+  `;
+  if (s.kind === "au_cl_oh") {
+    html += `
+      <label>Free [Cl<sup>-</sup>] (M)</label>
+      <input type="range" id="freeCl" min="-3" max="1" step="0.1"
+             value="${Math.log10(currentFreeCl).toFixed(1)}">
+      <div class="val" id="freeClVal"></div>
+    `;
+  }
+  c.innerHTML = html;
+
+  const updateMetalVal = () => {
+    const v = parseFloat(document.getElementById("totalMetal").value);
+    currentTotalMetal = Math.pow(10, v);
+    document.getElementById("totalMetalVal").innerHTML =
+      `${currentTotalMetal.toExponential(2)} M (10<sup>${v.toFixed(1)}</sup>)`;
+  };
+  updateMetalVal();
+  document.getElementById("totalMetal").oninput = () => { updateMetalVal(); fetchPlot(); };
+
+  if (s.kind === "au_cl_oh") {
+    const updateClVal = () => {
+      const v = parseFloat(document.getElementById("freeCl").value);
+      currentFreeCl = Math.pow(10, v);
+      document.getElementById("freeClVal").innerHTML =
+        `${currentFreeCl.toExponential(2)} M (10<sup>${v.toFixed(1)}</sup>)`;
+    };
+    updateClVal();
+    document.getElementById("freeCl").oninput = () => { updateClVal(); fetchPlot(); };
+  }
+}
+
+function buildConstantsTable() {
+  const s = SYSTEMS[currentSystem];
+  const t = document.getElementById("constantsTable");
+  const labelMap = {
+    n: "n",
+    log_beta: "log &beta;<sub>n</sub>",
+    swap_n: "n (OH&rarr;Cl)",
+    log_K_swap: "log K (effective)",
+  };
+  const headers = Object.keys(s.constants[0]).filter(k => k !== "label");
+  let html = `<thead><tr><th>Species</th>`;
+  headers.forEach(h => html += `<th>${labelMap[h] || h}</th>`);
+  html += `</tr></thead><tbody>`;
+  s.constants.forEach(row => {
+    html += `<tr><td>${row.label}</td>`;
+    headers.forEach(h => html += `<td>${row[h]}</td>`);
+    html += `</tr>`;
+  });
+  html += `</tbody>`;
+  t.innerHTML = html;
+}
+
+async function fetchPlot() {
+  const params = new URLSearchParams({ total_metal: currentTotalMetal });
+  if (SYSTEMS[currentSystem].kind === "au_cl_oh") {
+    params.append("free_cl", currentFreeCl);
+  }
+  const r = await fetch(`/api/speciation/${currentSystem}?` + params.toString());
+  const data = await r.json();
+
+  const traces = data.traces.map(t => ({
+    x: t.x,
+    y: t.y,
+    name: t.name,
+    type: "scatter",
+    mode: "lines",
+    hovertemplate: `${t.name}<br>%{x:.3f}, %{y:.3f}<extra></extra>`,
+  }));
+
+  const layout = {
+    title: { text: data.title, font: { size: 16 } },
+    xaxis: {
+      title: { text: data.x_label },
+      type: data.x_log ? "log" : "linear",
+    },
+    yaxis: {
+      title: { text: "Fraction of total metal" },
+      range: [0, 1.05],
+    },
+    margin: { l: 60, r: 20, t: 50, b: 60 },
+    legend: { orientation: "h", y: -0.18 },
+    paper_bgcolor: "#fff",
+    plot_bgcolor: "#fff",
+  };
+
+  Plotly.react("chart", traces, layout, { responsive: true, displaylogo: false });
+
+  const m = document.getElementById("messages");
+  let msgHtml = "";
+  if (data.warning) {
+    msgHtml += `<div class="warning"><strong>Approximation check:</strong> ${data.warning}</div>`;
+  }
+  if (data.info) {
+    msgHtml += `<div class="info">${data.info}</div>`;
+  }
+  m.innerHTML = msgHtml;
+
+  document.getElementById("notes").innerHTML = SYSTEMS[currentSystem].notes;
+}
+
+function selectSystem(sid) {
+  currentSystem = sid;
+  currentTotalMetal = Math.pow(10, SYSTEMS[sid].default_total_metal_log);
+  currentFreeCl = SYSTEMS[sid].default_cl || 1.0;
+  document.querySelectorAll("#systemList li").forEach(li => {
+    li.classList.toggle("active", li.dataset.system === sid);
+  });
+  buildControls();
+  buildConstantsTable();
+  fetchPlot();
+}
+
+document.querySelectorAll("#systemList li").forEach(li => {
+  li.addEventListener("click", () => selectSystem(li.dataset.system));
+});
+
+selectSystem("cd_cl");
+</script>
+
+</body>
+</html>
