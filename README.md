@@ -1,19 +1,30 @@
 # Speciation Diagram App
 
-Interactive speciation-diagram tool for the Day 1 short course
-(Complexation Chemistry & Chloride Hydrometallurgy).
+Interactive speciation-diagram tool for complexation chemistry and chloride
+hydrometallurgy.
 
 ## Systems
 
+- **Ca(II) hydrolysis** — weak Ca²⁺ hydrolysis with Ca(OH)₂(aq), Ca(OH)₂(s), and calculated unadjusted solution pH
+- **Ni(II) hydrolysis** — dilute Ni²⁺ / NiOH⁺ / Ni(OH)₂ speciation vs. pH with Ni(OH)₂(s) saturation
+- **Fe(III) hydrolysis** — strong Fe³⁺ hydrolysis with Fe(OH)₃(s) saturation and calculated solution pH
+- **First hydrolysis pH comparison** — Martell-Smith first-hydrolysis pH table and √(CK₁) estimate at C = 10⁻⁶ and 10⁻³ M
 - **Cd(II)–Cl** — fraction vs. log[Cl⁻] (Problem Set 1 Q2)
+- **Pb(II)–Cl** — fraction vs. free or total log[Cl⁻] using the example-slide beta values
 - **Cu(II)–NH₃ / Cu(OH)₂(s)** — fraction vs. [NH₃] with solid competition (Problem Set 1 Q3)
+- **Ni(II)–NH₃–H₂O / Ni(OH)₂(s)** — fraction vs. pH using Ni workbook beta values
 - **Au(III)–Cl–OH** — fraction vs. pH at fixed free [Cl⁻] (Problem Set 2 Q1)
-- **Fe(III)–Cl** — fraction vs. log[Cl⁻] (Problem Set 3 Q1)
-- **Pt(IV)–Cl aquation** — fraction vs. log[Cl⁻] (Problem Set 3 Q2)
+- **Fe(III)–Cl** — fraction vs. log[Cl⁻] with beta values calculated from ΔG°(T)
+- **Fe(III)–Cl–H₂O / hematite** — log dissolved Fe vs. pH and log[Cl⁻]
+- **Pt(IV) chloride solubility window** — log dissolved Pt vs. pH and log[Cl⁻] (Problem Set 3 Q2)
+- **NBS Thermo Data** — source thermodynamic rows and calculated Fe-Cl beta table
 
-Total metal concentration is adjustable for all systems; free [Cl⁻] is
-adjustable for the Au system. A warning banner appears when the
-excess-ligand approximation is dubious.
+Total metal concentration is adjustable for speciation systems; for the Pt
+solubility windows the same control sets a target dissolved-metal contour. Free
+[Cl⁻] is adjustable for the Au system. Total ammonia and temperature are
+adjustable for the Ni system; temperature is also adjustable for the Fe-Cl and
+hematite Fe solubility windows. A warning banner appears when model assumptions
+are especially important.
 
 ## Run locally
 
@@ -50,12 +61,39 @@ python app.py
 
 - All calculations use the **excess-ligand approximation** (free ≈ total).
   When the assumption is dubious, a warning is shown.
-- Stability constants are simplified, teaching-grade values at 25 °C.
+- Temperature-dependent Ni and Fe calculations are documented in
+  `THERMO_EQUATIONS.md`.
+- Stability constants are simplified values at 25 °C unless a
+  temperature-dependent model is specified.
 - The Au(III) chloro-hydroxo model uses literature-style effective swap
   constants; mixed-species data in the literature varies significantly.
+- The Pt(IV) solubility-window model assumes oxidized Pt and uses
+  Pt(OH)₄(s) + 6Cl⁻ + 4H⁺ ⇌ [PtCl₆]²⁻ + 4H₂O with an illustrative 25 °C
+  log K. Temperature dependence requires Pt Criss-Cobble thermodynamic data.
 - The Cu–NH₃ model includes Cu(OH)₂(s) competition and computes pH
   self-consistently from NH₃ hydrolysis (weak-base approximation:
   [OH⁻] = √(K_b·[NH₃])).
+- The Pb-Cl model uses log β values from the Pb-Cl speciation slides.
+  It can plot against free chloride directly or solve the chloride mass balance
+  to plot against total chloride.
+- The Ni-NH₃-H₂O model calculates elevated-temperature beta values from the
+  Ni workbook's ΔG° and Criss-Cobble average heat-capacity data, with
+  NH₄⁺/NH₃ buffering, ammonia mass balance, and Ni(OH)₂(s) competition.
+- The Ni hydrolysis model uses the two dilute mononuclear dissociation steps
+  for Ni²⁺ + H₂O ⇌ NiOH⁺ + H⁺ and
+  NiOH⁺ + H₂O ⇌ Ni(OH)₂ + H⁺. It assumes total Ni below 10⁻³ M, omits
+  polynuclear nickel species, and adds Ni(OH)₂(s) when the Ksp cap is reached.
+- The Ca, Ni, and Fe hydrolysis tabs include a dashed marker for the calculated
+  unadjusted salt-solution pH from charge balance at the selected metal
+  concentration. The conditional speciation curves answer what happens if pH is
+  imposed; the marker answers where an unadjusted chloride/nitrate salt solution
+  lands.
+- The Fe hematite solubility model calculates a temperature-dependent free
+  Fe³⁺ cap from Fe₂O₃(s) + 6H⁺ ⇌ 2Fe³⁺ + 3H₂O, then converts that to total
+  dissolved Fe using the chloride complexation denominator. Fe-Cl beta values
+  are calculated from ΔG°(T); rows still marked as calibrated provisional rows in
+  the NBS Thermo Data tab should be replaced when the scanned NBS entries are
+  manually transcribed.
 - For plant-design–grade speciation, use a code with activity-coefficient
   corrections (OLI, HSC, PHREEQC).
 

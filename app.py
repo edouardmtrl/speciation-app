@@ -1,15 +1,20 @@
 """
 Speciation Diagram App
 ======================
-Interactive web app for plotting speciation diagrams for the systems in
-Day 1 of the Complexation Chemistry & Chloride Hydrometallurgy short course.
+Interactive web app for plotting hydrometallurgical speciation diagrams.
 
 Systems implemented:
+  - Ca(II) hydrolysis : Ca2+, CaOH+, Ca(OH)2(aq), Ca(OH)2(s) vs. pH
+  - Ni(II) hydrolysis : Ni2+, NiOH+, Ni(OH)2(aq), Ni(OH)2(s) vs. pH
+  - Fe(III) hydrolysis: Fe3+ hydrolysis and Fe(OH)3(s) vs. pH
   - Cd(II)-Cl       : fraction vs. log[Cl-]
+  - Pb(II)-Cl       : fraction vs. log[Cl-]
   - Cu(II)-NH3/OH   : fraction vs. [NH3], with Cu(OH)2(s) competition
+  - Ni(II)-NH3/OH   : fraction vs. pH, with Ni(OH)2(s) competition
   - Au(III)-Cl-OH   : fraction vs. pH
   - Fe(III)-Cl      : fraction vs. log[Cl-]
-  - Pt(IV)-Cl       : fraction aquated vs. log[Cl-]
+  - Fe(III)-Cl-H2O  : hematite-controlled solubility vs. pH and log[Cl-]
+  - Pt(IV)-Cl       : solubility window vs. pH and log[Cl-]
 
 All calculations use the excess-ligand approximation (free ~ total).
 A warning is surfaced when the approximation is dubious.
@@ -25,10 +30,155 @@ app = Flask(__name__)
 # -----------------------------------------------------------------------------
 # Stability constant data
 # -----------------------------------------------------------------------------
-# All values are simplified, teaching-grade constants at 25 C, low ionic
-# strength, idealised activity behaviour. They match the problem set packet.
+# All values are simplified 25 C, low ionic-strength constants with idealised
+# activity behaviour unless a temperature-dependent model is specified.
 
 SYSTEMS = {
+    "ca_hydrolysis": {
+        "title": "Ca(II) hydrolysis",
+        "x_label": "pH",
+        "x_range": [4, 14],
+        "metal": "Ca",
+        "charge": 2,
+        "species": [
+            {"name": "Ca<sup>2+</sup>", "hydrolysis_n": 0, "step_pK": "", "overall_log_k": 0.0},
+            {"name": "CaOH<sup>+</sup>", "hydrolysis_n": 1, "step_pK": 12.7, "overall_log_k": -12.7},
+            {
+                "name": "Ca(OH)<sub>2</sub>(aq)",
+                "hydrolysis_n": 2,
+                "step_pK": 14.6,
+                "overall_log_k": -27.3,
+            },
+        ],
+        "default_total_metal_log": -4,
+        "total_metal_log_min": -8,
+        "total_metal_log_max": 0,
+        "kind": "metal_hydrolysis",
+        "max_cn": 0,
+        "solid": {
+            "name": "Ca(OH)<sub>2</sub>(s)",
+            "stoich_oh": 2,
+            "ksp": 5.5e-6,
+        },
+        "pKw_298": 14.0,
+        "notes": (
+            "Dilute Ca(II) hydrolysis for CaCl<sub>2</sub> or Ca(NO<sub>3</sub>)<sub>2</sub>. "
+            "The first hydrolysis step is Ca<sup>2+</sup> + H<sub>2</sub>O &hArr; "
+            "CaOH<sup>+</sup> + H<sup>+</sup> with pK<sub>1</sub> &asymp; 12.7. "
+            "Because hydrolysis is very weak, the calculated unadjusted salt-solution pH "
+            "stays close to neutral and nearly all dissolved calcium remains Ca<sup>2+</sup>. "
+            "Ca(OH)<sub>2</sub>(aq) and Ca(OH)<sub>2</sub>(s) become important only in the "
+            "strongly alkaline, high-calcium region."
+        ),
+    },
+    "ni_hydrolysis": {
+        "title": "Ni(II) hydrolysis",
+        "x_label": "pH",
+        "x_range": [4, 14],
+        "metal": "Ni",
+        "charge": 2,
+        "species": [
+            {
+                "name": "Ni<sup>2+</sup>",
+                "hydrolysis_n": 0,
+                "step_pK": "",
+                "overall_log_k": 0.0,
+            },
+            {
+                "name": "NiOH<sup>+</sup>",
+                "hydrolysis_n": 1,
+                "step_pK": 9.4,
+                "overall_log_k": -9.4,
+            },
+            {
+                "name": "Ni(OH)<sub>2</sub>(aq)",
+                "hydrolysis_n": 2,
+                "step_pK": 9.9,
+                "overall_log_k": -19.3,
+            },
+        ],
+        "default_total_metal_log": -4,
+        "total_metal_log_min": -8,
+        "kind": "metal_hydrolysis",
+        "max_cn": 0,
+        "total_metal_log_max": -3,
+        "solid": {
+            "name": "Ni(OH)<sub>2</sub>(s)",
+            "stoich_oh": 2,
+            "ksp": 2.7512266080599717e-16,
+        },
+        "Ksp_ni_oh2_298": 2.7512266080599717e-16,
+        "pKw_298": 14.0,
+        "notes": (
+            "Dilute mononuclear Ni(II) hydrolysis below 10<sup>-3</sup> M total Ni. "
+            "The first dissociation is Ni<sup>2+</sup> + H<sub>2</sub>O &hArr; "
+            "NiOH<sup>+</sup> + H<sup>+</sup> with pK<sub>1</sub> = 9.4 "
+            "(Martell &amp; Smith, 1976). The second is NiOH<sup>+</sup> + "
+            "H<sub>2</sub>O &hArr; Ni(OH)<sub>2</sub>(aq) + H<sup>+</sup> with "
+            "pK<sub>2</sub> &asymp; 9.9 (Baes &amp; Mesmer, 1976). "
+            "Ni(OH)<sub>2</sub>(s) appears when K<sub>sp</sub> caps free "
+            "Ni<sup>2+</sup>."
+        ),
+    },
+    "fe_hydrolysis": {
+        "title": "Fe(III) hydrolysis",
+        "x_label": "pH",
+        "x_range": [0, 8],
+        "metal": "Fe",
+        "charge": 3,
+        "species": [
+            {"name": "Fe<sup>3+</sup>", "hydrolysis_n": 0, "step_pK": "", "overall_log_k": 0.0},
+            {"name": "FeOH<sup>2+</sup>", "hydrolysis_n": 1, "step_pK": 2.2, "overall_log_k": -2.2},
+            {"name": "Fe(OH)<sub>2</sub><sup>+</sup>", "hydrolysis_n": 2, "step_pK": 3.5, "overall_log_k": -5.7},
+            {"name": "Fe(OH)<sub>3</sub>(aq)", "hydrolysis_n": 3, "step_pK": 6.0, "overall_log_k": -11.7},
+        ],
+        "default_total_metal_log": -6,
+        "total_metal_log_min": -8,
+        "total_metal_log_max": -3,
+        "kind": "metal_hydrolysis",
+        "max_cn": 0,
+        "solid": {
+            "name": "Fe(OH)<sub>3</sub>(s)",
+            "stoich_oh": 3,
+            "ksp": 2.8e-39,
+        },
+        "pKw_298": 14.0,
+        "notes": (
+            "Dilute Fe(III) hydrolysis for FeCl<sub>3</sub> or Fe(NO<sub>3</sub>)<sub>3</sub>. "
+            "Fe(III) hydrolyzes strongly, so the calculated unadjusted salt-solution pH is "
+            "acidic even at low concentration. The Fe(OH)<sub>3</sub>(s) line uses a representative "
+            "K<sub>sp</sub> value to show why ferric solutions precipitate as pH rises."
+        ),
+    },
+    "first_hydrolysis_table": {
+        "title": "First hydrolysis pH comparison",
+        "x_label": "",
+        "x_range": [0, 1],
+        "metal": "",
+        "species": [
+            {"name": "Ca<sup>2+</sup>", "charge": 2, "pK1": 12.7, "product": "CaOH<sup>+</sup>"},
+            {"name": "Mg<sup>2+</sup>", "charge": 2, "pK1": 11.4, "product": "MgOH<sup>+</sup>"},
+            {"name": "Mn<sup>2+</sup>", "charge": 2, "pK1": 10.6, "product": "MnOH<sup>+</sup>"},
+            {"name": "Co<sup>2+</sup>", "charge": 2, "pK1": 9.6, "product": "CoOH<sup>+</sup>"},
+            {"name": "Fe<sup>2+</sup>", "charge": 2, "pK1": 9.5, "product": "FeOH<sup>+</sup>"},
+            {"name": "Ni<sup>2+</sup>", "charge": 2, "pK1": 9.4, "product": "NiOH<sup>+</sup>"},
+            {"name": "Zn<sup>2+</sup>", "charge": 2, "pK1": 9.1, "product": "ZnOH<sup>+</sup>"},
+            {"name": "Cu<sup>2+</sup>", "charge": 2, "pK1": 7.5, "product": "CuOH<sup>+</sup>"},
+            {"name": "Al<sup>3+</sup>", "charge": 3, "pK1": 5.0, "product": "AlOH<sup>2+</sup>"},
+            {"name": "Fe<sup>3+</sup>", "charge": 3, "pK1": 2.2, "product": "FeOH<sup>2+</sup>"},
+        ],
+        "default_total_metal_log": -6,
+        "kind": "hydrolysis_summary_table",
+        "max_cn": 0,
+        "notes": (
+            "First-hydrolysis-only comparison for chloride or nitrate salts. The calculation "
+            "uses M<sup>z+</sup> + H<sub>2</sub>O &hArr; MOH<sup>(z-1)+</sup> + H<sup>+</sup>, "
+            "the listed pK<sub>1</sub>, water autoionization, and the analytical metal "
+            "concentration C. Later hydrolysis steps and hydroxide precipitation are omitted "
+            "so the acidifying effect of the first hydrolysis step can be compared directly. "
+            "The square-root estimate treats [H<sup>+</sup>] &asymp; (CK<sub>1</sub>)<sup>1/2</sup>."
+        ),
+    },
     "cd_cl": {
         "title": "Cd(II)-Cl",
         "x_label": "log [Cl<sup>-</sup>] (M)",
@@ -57,42 +207,101 @@ SYSTEMS = {
         "x_range": [-2, 1],
         "metal": "Fe",
         "species": [
-            {"name": "Fe<sup>3+</sup>",            "n": 0, "log_beta": 0.0},
-            {"name": "FeCl<sup>2+</sup>",          "n": 1, "log_beta": 1.5},
+            {"name": "Fe<sup>3+</sup>", "n": 0, "thermo_id": "Fe3+"},
+            {"name": "FeCl<sup>2+</sup>", "n": 1, "thermo_id": "FeCl_2plus"},
+            {"name": "FeCl<sub>2</sub><sup>+</sup>", "n": 2, "thermo_id": "FeCl2_plus"},
+            {"name": "FeCl<sub>3</sub>(aq)", "n": 3, "thermo_id": "FeCl3(aq)"},
+            {"name": "FeCl<sub>4</sub><sup>-</sup>", "n": 4, "thermo_id": "FeCl4-"},
+        ],
+        "default_total_metal_log": -2,
+        "default_temp_k": 298,
+        "supported_temp_k": [298, 333, 373, 423, 473],
+        "kind": "fe_cl_thermo",
+        "max_cn": 4,
+        "notes": (
+            "Fe(III) speciation vs. free [Cl<sup>-</sup>]. Formation constants are calculated "
+            "from species &Delta;G&deg;(T): log &beta;<sub>n</sub>(T) = -&Delta;G&deg;/(2.303RT). "
+            "The aqueous ionic species use Criss-Cobble entropy functions. The underlying data "
+            "and provenance notes are visible in the NBS Thermo Data tab."
+        ),
+    },
+    "fe_hematite_sol": {
+        "title": "Fe(III)-Cl-H<sub>2</sub>O hematite solubility",
+        "x_label": "pH",
+        "y_label": "log [Cl<sup>-</sup>] (M)",
+        "x_range": [0, 4],
+        "y_range": [-3, 1],
+        "metal": "Fe",
+        "species": [
+            {"name": "Fe<sup>3+</sup>", "n": 0, "log_beta": 0.0},
+            {"name": "FeCl<sup>2+</sup>", "n": 1, "log_beta": 1.5},
             {"name": "FeCl<sub>2</sub><sup>+</sup>", "n": 2, "log_beta": 2.1},
-            {"name": "FeCl<sub>3</sub>",           "n": 3, "log_beta": 1.1},
+            {"name": "FeCl<sub>3</sub>", "n": 3, "log_beta": 1.1},
             {"name": "FeCl<sub>4</sub><sup>-</sup>", "n": 4, "log_beta": -0.8},
         ],
         "default_total_metal_log": -2,
-        "kind": "ml_log",
+        "default_temp_k": 298,
+        "supported_temp_k": [298, 333, 373, 423, 473],
+        "kind": "fe_hematite_solubility",
         "max_cn": 4,
         "notes": (
-            "Fe(III) speciation vs. free [Cl<sup>-</sup>]. The anionic "
-            "[FeCl<sub>4</sub>]<sup>-</sup> is always a minority species "
-            "under these constants, but its concentration rises sharply "
-            "with [Cl<sup>-</sup>] - the basis for anion-exchange Fe capture."
+            "Hematite-controlled Fe(III) solubility. The free Fe<sup>3+</sup> cap is calculated "
+            "from Fe<sub>2</sub>O<sub>3</sub>(s) + 6H<sup>+</sup> &hArr; 2Fe<sup>3+</sup> + "
+            "3H<sub>2</sub>O using the Assignment 1 thermodynamic table and Criss-Cobble "
+            "simple-cation entropy constants. Total dissolved Fe is then amplified by chloride "
+            "complexation using beta values calculated from &Delta;G&deg;(T)."
         ),
     },
-    "pt_aq": {
-        "title": "Pt(IV)-Cl aquation",
+    "pb_cl": {
+        "title": "Pb(II)-Cl",
         "x_label": "log [Cl<sup>-</sup>] (M)",
-        "x_range": [-3, 1],
-        "metal": "Pt",
-        # Simple two-species model: [PtCl6]2- and [PtCl5(H2O)]-
-        # K1 = [PtCl5(H2O)-][Cl-]/[PtCl6 2-] = 1e-2
-        # So ratio [aquated]/[hexa] = K1/[Cl-]
+        "x_range": [-4, 2],
+        "metal": "Pb",
+        # Overall formation constants from Example speciation/3c - Speciation.pptx, slide 23.
         "species": [
-            {"name": "[PtCl<sub>6</sub>]<sup>2-</sup>",         "n": 0, "log_beta": 0.0},
-            {"name": "[PtCl<sub>5</sub>(H<sub>2</sub>O)]<sup>-</sup>", "n": -1, "log_beta": -2.0},  # K1 = 1e-2; n=-1 means Cl- is released
+            {"name": "Pb<sup>2+</sup>", "n": 0, "log_beta": 0.00},
+            {"name": "PbCl<sup>+</sup>", "n": 1, "log_beta": 1.60},
+            {"name": "PbCl<sub>2</sub>(aq)", "n": 2, "log_beta": 1.78},
+            {"name": "PbCl<sub>3</sub><sup>-</sup>", "n": 3, "log_beta": 1.68},
+            {"name": "PbCl<sub>4</sub><sup>2-</sup>", "n": 4, "log_beta": 1.48},
         ],
-        "default_total_metal_log": -1.3,  # 0.05 M
-        "kind": "pt_aquation",
+        "default_total_metal_log": -4,
+        "kind": "ml_log",
+        "supports_total_ligand_axis": True,
+        "max_cn": 4,
+        "notes": (
+            "Pb(II) chloride speciation vs. free [Cl<sup>-</sup>], using log &beta; values "
+            "from the Pb-Cl speciation slide: 1.60, 1.78, 1.68, and 1.48 for "
+            "PbCl<sup>+</sup> through PbCl<sub>4</sub><sup>2-</sup>. The plot uses free "
+            "chloride directly; plotting against total chloride would require solving the "
+            "chloride mass balance shown in the companion slides."
+        ),
+    },
+    "pt_sol": {
+        "title": "Pt(IV) chloride solubility window",
+        "x_label": "pH",
+        "y_label": "log [Cl<sup>-</sup>] (M)",
+        "x_range": [0, 5],
+        "y_range": [-3, 1],
+        "metal": "Pt",
+        # Simplified solubility model:
+        #   Pt(OH)4(s) + 6 Cl- + 4 H+ <=> [PtCl6]2- + 4 H2O
+        #   log[Pt]diss = logK25 + 6 log[Cl-] - 4 pH
+        "species": [
+            {
+                "name": "Pt(OH)<sub>4</sub>(s) + 6Cl<sup>-</sup> + 4H<sup>+</sup> &hArr; [PtCl<sub>6</sub>]<sup>2-</sup> + 4H<sub>2</sub>O",
+                "log_K_25": 2.0,
+            },
+        ],
+        "default_total_metal_log": -4,
+        "kind": "pt_solubility",
         "max_cn": 6,
         "notes": (
-            "Pt(IV) aquation: [PtCl<sub>6</sub>]<sup>2-</sup> + H<sub>2</sub>O "
-            "&hArr; [PtCl<sub>5</sub>(H<sub>2</sub>O)]<sup>-</sup> + Cl<sup>-</sup>, "
-            "K<sub>1</sub> &asymp; 10<sup>-2</sup>. Only the first aquation step is shown. "
-            "At very low [Cl<sup>-</sup>] the excess-ligand approximation fails - watch the warning banner."
+            "Simplified model for oxidized Pt(IV): Pt(OH)<sub>4</sub>(s) + 6Cl<sup>-</sup> + "
+            "4H<sup>+</sup> &hArr; [PtCl<sub>6</sub>]<sup>2-</sup> + 4H<sub>2</sub>O. "
+            "The heatmap shows log dissolved Pt as [PtCl<sub>6</sub>]<sup>2-</sup>; the black "
+            "line marks the selected target dissolved-Pt contour. Temperature dependence is not "
+            "shown until Pt Criss-Cobble thermodynamic data are available."
         ),
     },
     "au_cl_oh": {
@@ -161,12 +370,538 @@ SYSTEMS = {
             "all Cu dissolves. Matches Problem Set 1 Q3."
         ),
     },
+    "ni_nh3_h2o": {
+        "title": "Ni(II)-NH<sub>3</sub>-H<sub>2</sub>O",
+        "x_label": "pH",
+        "x_range": [0.1, 14.1],
+        "metal": "Ni",
+        "species": [
+            {
+                "name": "Ni<sup>2+</sup>",
+                "n": 0,
+                "log_beta_298": 0.0,
+                "log_beta_333": 0.0,
+            },
+            {
+                "name": "[Ni(NH<sub>3</sub>)]<sup>2+</sup>",
+                "n": 1,
+                "log_beta_298": 2.7168698300661536,
+                "log_beta_333": 2.3929018569012395,
+            },
+            {
+                "name": "[Ni(NH<sub>3</sub>)<sub>2</sub>]<sup>2+</sup>",
+                "n": 2,
+                "log_beta_298": 5.433739660132307,
+                "log_beta_333": 4.745034884505892,
+            },
+            {
+                "name": "[Ni(NH<sub>3</sub>)<sub>3</sub>]<sup>2+</sup>",
+                "n": 3,
+                "log_beta_298": 6.538015784610805,
+                "log_beta_333": 5.623489415468058,
+            },
+            {
+                "name": "[Ni(NH<sub>3</sub>)<sub>4</sub>]<sup>2+</sup>",
+                "n": 4,
+                "log_beta_298": 7.660561160981274,
+                "log_beta_333": 6.546020023587952,
+            },
+            {
+                "name": "[Ni(NH<sub>3</sub>)<sub>5</sub>]<sup>2+</sup>",
+                "n": 5,
+                "log_beta_298": 8.324791927399005,
+                "log_beta_333": 7.030758717004283,
+            },
+            {
+                "name": "[Ni(NH<sub>3</sub>)<sub>6</sub>]<sup>2+</sup>",
+                "n": 6,
+                "log_beta_298": 9.253663447719312,
+                "log_beta_333": 7.720168430680061,
+            },
+        ],
+        "default_total_metal_log": -6,
+        "default_total_nh3": 6.0,
+        "default_temp_k": 298,
+        "supported_temp_k": [298, 333, 373, 423, 473, 573, 653],
+        "kind": "ni_nh3_h2o",
+        "max_cn": 6,
+        "notes": (
+            "Ni(II)-ammonia-water speciation vs. pH using beta values from the "
+            "Ni calculation workbook. Elevated-temperature beta values are calculated from "
+            "workbook &Delta;G&deg;(T) values using the Criss-Cobble average heat-capacity table, "
+            "not van't Hoff scaling. The calculation includes NH<sub>4</sub><sup>+</sup>/NH<sub>3</sub> "
+            "buffering, ammonia mass balance, and Ni(OH)<sub>2</sub>(s) competition."
+        ),
+    },
+    "nbs_thermo": {
+        "title": "NBS Thermo Data",
+        "x_label": "",
+        "x_range": [0, 1],
+        "metal": "",
+        "species": [
+            {"name": "Curated thermodynamic rows", "source": "NBS / source tables / calibrated rows"},
+        ],
+        "default_total_metal_log": -4,
+        "kind": "thermo_table",
+        "max_cn": 0,
+        "notes": (
+            "Discoverable thermodynamic data used for temperature calculations. Rows marked as "
+            "calibrated are provisional rows derived from the 298 K reference beta values until the "
+            "corresponding scanned NBS rows are manually transcribed."
+        ),
+    },
+}
+
+
+# Thermodynamic data extracted from Example speciation/Ni Calc Sheet Assignment 2 - 2021.xls.
+# G values are kJ/mol, S and heat capacities are J/mol/K. For aqueous ions and
+# complexes, avg_cp is the workbook's Criss-Cobble average heat capacity from
+# 298 K to T. For neutral/solid species with Cp coefficients, use the workbook
+# Cp = A + B*10^-3*T + C*10^5*T^-2 + D*10^-6*T^2 expression.
+NI_THERMO = {
+    "H2O": {
+        "kind": "cp",
+        "g298": -237.141,
+        "s298": 69.948,
+        "cp": [186.884, -464.247, -19.565, 548.631],
+    },
+    "NH3": {
+        "kind": "cp",
+        "g298": -26.5,
+        "s298": 111.3,
+        "cp": [507.818, -1522.307, -107.965, 1656.854],
+    },
+    "NH4+": {
+        "kind": "avg_cp",
+        "g298": -79.31,
+        "s298": 113.4,
+        "avg_cp": {
+            333: 109.5456,
+            373: 140.85856,
+            423: 139.06688,
+            473: 153.10752,
+            573: 170.00384,
+            653: 183.69792,
+        },
+    },
+    "Ni2+": {
+        "kind": "avg_cp",
+        "g298": -43.9,
+        "s298": -128.9,
+        "avg_cp": {
+            333: 216.1497,
+            373: 286.41922,
+            423: 295.41956,
+            473: 317.88324,
+            573: -1511.52688,
+            653: -1511.52688,
+        },
+    },
+    "Ni(OH)2": {
+        "kind": "cp",
+        "g298": -447.2,
+        "s298": 88.0,
+        "cp": [92.949, 13.372, -13.278, 0.006],
+    },
+    "Ni(NH3)1": {
+        "kind": "avg_cp",
+        "g298": -85.9,
+        "s298": -17.300000000000008,
+        "avg_cp": {333: 170.9517, 373: 224.70442, 423: 229.12916, 473: 248.02164, 573: 274.92488, 653: 300.59694},
+    },
+    "Ni(NH3)2": {
+        "kind": "avg_cp",
+        "g298": -127.9,
+        "s298": 86.69999999999999,
+        "avg_cp": {333: 128.8317, 373: 167.19242, 423: 167.35316, 473: 182.91764, 573: 202.95688, 653: 220.41294},
+    },
+    "Ni(NH3)3": {
+        "kind": "avg_cp",
+        "g298": -160.7,
+        "s298": 184.99999999999997,
+        "avg_cp": {333: 89.0202, 373: 112.83252, 423: 108.96296, 473: 121.38184, 573: 134.93328, 653: 144.62364},
+    },
+    "Ni(NH3)4": {
+        "kind": "avg_cp",
+        "g298": -193.61,
+        "s298": 288.29999999999995,
+        "avg_cp": {333: 47.1837, 373: 55.70762, 423: 47.60276, 473: 56.71604, 573: 63.44968, 653: 64.97934},
+    },
+    "Ni(NH3)5": {
+        "kind": "avg_cp",
+        "g298": -223.9,
+        "s298": 386.6,
+        "avg_cp": {333: 7.3722, 373: 1.34772, 423: -10.78744, 473: -4.81976, 573: -4.57392, 653: -10.80996},
+    },
+    "Ni(NH3)6": {
+        "kind": "avg_cp",
+        "g298": -255.7,
+        "s298": 478.9,
+        "avg_cp": {333: -30.0093, 373: -49.69418, 423: -65.61364, 473: -62.59956, 573: -68.44552, 653: -81.97326},
+    },
+}
+
+
+# Thermodynamic data for hematite-controlled Fe(III) solubility. Fe2O3 data are
+# from the Assignment 1 table. H2O reuses the standard workbook row
+# already embedded above, which carries the same Cp coefficients and the
+# conventional liquid-water entropy.
+NBS_THERMO = {
+    "H2O": {
+        "display": "H<sub>2</sub>O(l)",
+        "phase": "liquid",
+        "kind": "cp",
+        "g298": -237.141,
+        "s298": 69.948,
+        "cp": [186.884, -464.247, -19.565, 548.631],
+        "source": "NBS/source tables",
+        "note": "Cp polynomial row used for water in the calculation workbook and source data.",
+    },
+    "Fe2O3": {
+        "display": "Fe<sub>2</sub>O<sub>3</sub>(s), hematite",
+        "phase": "solid",
+        "kind": "cp",
+        "g298": -744.30,
+        "s298": 87.400,
+        "cp": [143.566, -36.323, -31.433, 71.792],
+        "source": "NBS/source tables",
+        "note": "Hematite row from the Assignment 1 thermodynamic table.",
+    },
+    "Fe3+": {
+        "display": "Fe<sup>3+</sup>",
+        "phase": "aqueous ion",
+        "kind": "criss_cobble",
+        "g298": -17.59,
+        "s298": -276.940,
+        "charge": 3,
+        "ion_type": "simple_cation",
+        "source": "NBS/source tables",
+        "note": "Ferric ion row from the Assignment 1 table; temperature by Criss-Cobble simple-cation constants.",
+    },
+    "Cl-": {
+        "display": "Cl<sup>-</sup>",
+        "phase": "aqueous ion",
+        "kind": "criss_cobble",
+        "g298": -131.228,
+        "s298": 56.5,
+        "charge": -1,
+        "ion_type": "simple_anion",
+        "source": "NBS",
+        "note": "Baseline chloride ion row; temperature by Criss-Cobble simple-anion constants.",
+    },
+    "FeCl_2plus": {
+        "display": "FeCl<sup>2+</sup>",
+        "phase": "aqueous ion",
+        "kind": "criss_cobble",
+        "g298": -157.36,
+        "s298": -126.36,
+        "charge": 2,
+        "ion_type": "simple_cation",
+        "source": "thermodynamic literature / NBS-compatible",
+        "note": "FeCl2+ standard G and S from published ferric-chloride thermodynamic properties; Criss-Cobble cation treatment.",
+    },
+    "FeCl2_plus": {
+        "display": "FeCl<sub>2</sub><sup>+</sup>",
+        "phase": "aqueous ion",
+        "kind": "criss_cobble",
+        "g298": -298.18,
+        "s298": -24.69,
+        "charge": 1,
+        "ion_type": "simple_cation",
+        "source": "thermodynamic literature / NBS-compatible",
+        "note": "FeCl2+ thermodynamic row reported with ferric-chloride species data; Criss-Cobble cation treatment.",
+    },
+    "FeCl3(aq)": {
+        "display": "FeCl<sub>3</sub>(aq)",
+        "phase": "aqueous neutral",
+        "kind": "constant_s",
+        "g298": -417.55,
+        "s298": 100.0,
+        "source": "calibrated provisional row",
+        "note": "G298 calibrated to reproduce the 298 K reference log beta; neutral-species S298 is provisional until the scanned NBS row is transcribed.",
+    },
+    "FeCl4-": {
+        "display": "FeCl<sub>4</sub><sup>-</sup>",
+        "phase": "aqueous ion",
+        "kind": "criss_cobble",
+        "g298": -537.93,
+        "s298": 200.0,
+        "charge": -1,
+        "ion_type": "simple_anion",
+        "source": "calibrated provisional row",
+        "note": "G298 calibrated to reproduce the 298 K reference log beta; S298 is provisional until the scanned NBS row is transcribed.",
+    },
+}
+
+
+# Criss-Cobble Table III constants, Eq. 7.
+# Units are cal mol^-1 K^-1. The H+ entropy column is needed because tabulated
+# ionic entropies use the conventional aqueous-ion scale.
+CRISS_COBBLE = {
+    "simple_cation": {
+        298: {"a": 0.0, "b": 1.000, "h_plus_entropy": -5.0},
+        333: {"a": 3.9, "b": 0.955, "h_plus_entropy": -2.5},
+        373: {"a": 10.3, "b": 0.876, "h_plus_entropy": 2.0},
+        423: {"a": 16.2, "b": 0.792, "h_plus_entropy": 6.5},
+        473: {"a": 23.3, "b": 0.711, "h_plus_entropy": 11.1},
+    },
+    "simple_anion": {
+        298: {"a": 0.0, "b": 1.000},
+        333: {"a": -5.1, "b": 0.969},
+        373: {"a": -13.0, "b": 1.000},
+        423: {"a": -21.3, "b": 0.989},
+        473: {"a": -30.2, "b": 0.981},
+    },
 }
 
 
 # -----------------------------------------------------------------------------
 # Speciation calculators
 # -----------------------------------------------------------------------------
+def _hydrolysis_constants(system):
+    constants = [1.0]
+    running = 1.0
+    for species in system["species"][1:]:
+        running *= 10.0 ** (-float(species["step_pK"]))
+        constants.append(running)
+    return np.array(constants)
+
+
+def _hydrolysis_distribution(system, H):
+    overall = _hydrolysis_constants(system)
+    ns = np.array([s["hydrolysis_n"] for s in system["species"]], dtype=float)
+    return overall / (H ** ns)
+
+
+def _free_metal_for_h(system, total_metal, H):
+    terms = _hydrolysis_distribution(system, H)
+    all_dissolved_free = total_metal / terms.sum()
+    solid = system.get("solid")
+    if not solid:
+        return all_dissolved_free, False
+
+    pkw = system.get("pKw_298", 14.0)
+    pH = -np.log10(H)
+    OH = 10.0 ** (pH - pkw)
+    solid_cap = solid["ksp"] / (OH ** solid["stoich_oh"])
+    return min(all_dissolved_free, solid_cap), all_dissolved_free > solid_cap
+
+
+def _charge_balance_residual(system, total_metal, log_h):
+    H = 10.0 ** log_h
+    pkw = system.get("pKw_298", 14.0)
+    OH = 10.0 ** (-pkw) / H
+    terms = _hydrolysis_distribution(system, H)
+    free_metal, _ = _free_metal_for_h(system, total_metal, H)
+    charges = np.array(
+        [system["charge"] - s["hydrolysis_n"] for s in system["species"]],
+        dtype=float,
+    )
+    aqueous_charge = free_metal * float(np.dot(charges, terms))
+    spectator_anion = system["charge"] * total_metal
+    return aqueous_charge + H - spectator_anion - OH
+
+
+def _solve_unadjusted_ph(system, total_metal):
+    grid = np.linspace(-14.0, 1.0, 600)
+    values = [_charge_balance_residual(system, total_metal, x) for x in grid]
+    brackets = []
+    for i in range(len(grid) - 1):
+        if values[i] == 0:
+            return -grid[i]
+        if values[i] * values[i + 1] < 0:
+            brackets.append((grid[i], grid[i + 1]))
+
+    if not brackets:
+        return None
+
+    # Pick the most acidic physically relevant root when precipitation can
+    # acidify the spectator-anion solution; otherwise there is usually one root.
+    lo, hi = max(brackets, key=lambda b: b[0])
+    flo = _charge_balance_residual(system, total_metal, lo)
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        fmid = _charge_balance_residual(system, total_metal, mid)
+        if flo * fmid <= 0:
+            hi = mid
+        else:
+            lo = mid
+            flo = fmid
+    return -0.5 * (lo + hi)
+
+
+def _first_hydrolysis_residual(pK1, total_metal, log_h, pkw=14.0):
+    h = 10.0 ** log_h
+    kw = 10.0 ** (-pkw)
+    ka = 10.0 ** (-pK1)
+    hydrolyzed = total_metal * ka / (h + ka)
+    return h - hydrolyzed - kw / h
+
+
+def _solve_first_hydrolysis_ph(pK1, total_metal, pkw=14.0):
+    grid = np.linspace(-14.0, 1.0, 600)
+    values = [_first_hydrolysis_residual(pK1, total_metal, x, pkw) for x in grid]
+    brackets = []
+    for i in range(len(grid) - 1):
+        if values[i] == 0:
+            return -grid[i]
+        if values[i] * values[i + 1] < 0:
+            brackets.append((grid[i], grid[i + 1]))
+
+    if not brackets:
+        return None
+
+    lo, hi = max(brackets, key=lambda b: b[0])
+    flo = _first_hydrolysis_residual(pK1, total_metal, lo, pkw)
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        fmid = _first_hydrolysis_residual(pK1, total_metal, mid, pkw)
+        if flo * fmid <= 0:
+            hi = mid
+        else:
+            lo = mid
+            flo = fmid
+    return -0.5 * (lo + hi)
+
+
+def _first_hydrolysis_table(system):
+    concentrations = [1e-6, 1e-3]
+    rows = []
+    for entry in system["species"]:
+        pK1 = float(entry["pK1"])
+        ka = 10.0 ** (-pK1)
+        row = {
+            "metal": entry["name"],
+            "reaction": (
+                f"{entry['name']} + H<sub>2</sub>O &hArr; "
+                f"{entry['product']} + H<sup>+</sup>"
+            ),
+            "pK1": pK1,
+            "highlight": {},
+        }
+        for total_metal in concentrations:
+            ph = _solve_first_hydrolysis_ph(pK1, total_metal)
+            sqrt_ck1 = np.sqrt(total_metal * ka)
+            highlight = bool(sqrt_ck1 > 1e-7)
+            if ph is None:
+                row[f"ph_{total_metal:g}"] = ""
+                row[f"sqrt_ck1_{total_metal:g}"] = sqrt_ck1
+                row["highlight"][f"ph_{total_metal:g}"] = highlight
+                row["highlight"][f"sqrt_ck1_{total_metal:g}"] = highlight
+                continue
+            row[f"ph_{total_metal:g}"] = ph
+            row[f"sqrt_ck1_{total_metal:g}"] = sqrt_ck1
+            row["highlight"][f"ph_{total_metal:g}"] = highlight
+            row["highlight"][f"sqrt_ck1_{total_metal:g}"] = highlight
+        rows.append(row)
+
+    return {
+        "plot_type": "hydrolysis_summary_table",
+        "rows": rows,
+        "columns": [
+            {"key": "metal", "label": "Metal"},
+            {"key": "reaction", "label": "First hydrolysis reaction"},
+            {"key": "pK1", "label": "pK<sub>1</sub>"},
+            {"key": "ph_1e-06", "label": "pH at C = 1e-6 M"},
+            {"key": "sqrt_ck1_1e-06", "label": "(CK<sub>1</sub>)<sup>1/2</sup> at C = 1e-6 M"},
+            {"key": "ph_0.001", "label": "pH at C = 1e-3 M"},
+            {"key": "sqrt_ck1_0.001", "label": "(CK<sub>1</sub>)<sup>1/2</sup> at C = 1e-3 M"},
+        ],
+        "info": (
+            "For the first hydrolysis step alone, charge balance reduces to "
+            "[H<sup>+</sup>] = [MOH<sup>(z-1)+</sup>] + [OH<sup>-</sup>], with "
+            "K<sub>1</sub> = [MOH<sup>(z-1)+</sup>][H<sup>+</sup>]/[M<sup>z+</sup>]. "
+            "When water autoionization is negligible and hydrolysis is small, "
+            "[H<sup>+</sup>] &asymp; [MOH<sup>(z-1)+</sup>] &asymp; "
+            "(CK<sub>1</sub>)<sup>1/2</sup>."
+        ),
+        "warning": (
+            "Highlighted cells indicate (CK<sub>1</sub>)<sup>1/2</sup> &gt; 10<sup>-7</sup> M, "
+            "where first hydrolysis is expected to shift pH below neutral. The square-root rule "
+            "is an approximation: it overpredicts acidity for very weak hydrolysis near pH 7 and "
+            "also breaks down when the hydrolyzed fraction is no longer small."
+        ),
+        "x_label": "",
+    }
+
+
+def _metal_hydrolysis_speciation(system, total_metal):
+    """Dilute metal hydrolysis fractions vs pH with optional hydroxide solid."""
+    pH_lo, pH_hi = system["x_range"]
+    pH = np.linspace(pH_lo, pH_hi, 400)
+    H = 10.0 ** (-pH)
+
+    terms = np.array([_hydrolysis_distribution(system, h) for h in H])
+    free_values = []
+    solid_persists = []
+    for h in H:
+        free_metal, solid_here = _free_metal_for_h(system, total_metal, h)
+        free_values.append(free_metal)
+        solid_persists.append(solid_here)
+    free_values = np.array(free_values)
+    solid_persists = np.array(solid_persists, dtype=bool)
+
+    aqueous_conc = terms * free_values[:, None]
+    solid_conc = np.maximum(total_metal - aqueous_conc.sum(axis=1), 0.0)
+    aqueous_fractions = aqueous_conc / total_metal
+
+    traces = []
+    if system.get("solid"):
+        traces.append({
+            "x": pH.tolist(),
+            "y": (solid_conc / total_metal).tolist(),
+            "name": system["solid"]["name"],
+        })
+    for i, species in enumerate(system["species"]):
+        traces.append({
+            "x": pH.tolist(),
+            "y": aqueous_fractions[:, i].tolist(),
+            "name": species["name"],
+        })
+
+    solution_pH = _solve_unadjusted_ph(system, total_metal)
+    if solution_pH is not None and pH_lo <= solution_pH <= pH_hi:
+        traces.append({
+            "x": [solution_pH, solution_pH],
+            "y": [0, 1],
+            "name": f"unadjusted pH = {solution_pH:.2f}",
+            "line": {"color": "#111", "dash": "dash", "width": 2},
+        })
+
+    solid_indices = np.where(solid_persists)[0]
+    solid_note = ""
+    if system.get("solid"):
+        solid_note = (
+            f" {system['solid']['name']} is present above about pH {pH[solid_indices[0]]:.1f} "
+            f"at total {system['metal']} = {total_metal:.2e} M."
+            if solid_indices.size
+            else f" No {system['solid']['name']} appears over this pH range at this total metal."
+        )
+
+    pH_note = (
+        f" Charge balance for the unadjusted {system['metal']} salt solution gives pH "
+        f"{solution_pH:.2f} at total metal = {total_metal:.2e} M."
+        if solution_pH is not None
+        else " Charge balance did not find a pH root in the search range."
+    )
+
+    formulas = []
+    for species in system["species"][1:]:
+        n = species["hydrolysis_n"]
+        formulas.append(
+            f"{species['name']}/{system['species'][0]['name']} term = "
+            f"&beta;<sub>{n}</sub>/[H<sup>+</sup>]<sup>{n}</sup>"
+        )
+    info = "Dilute hydrolysis model: " + "; ".join(formulas) + "." + solid_note + pH_note
+
+    return {
+        "traces": traces,
+        "x_label": system["x_label"],
+        "warning": None,
+        "info": info,
+    }
+
+
 def _ml_log_speciation(system, total_metal):
     """Standard alpha_n calculation, fraction vs. log[L]."""
     x_lo, x_hi = system["x_range"]
@@ -212,41 +947,164 @@ def _ml_log_speciation(system, total_metal):
     }
 
 
-def _pt_aquation(system, total_metal):
-    """Pt(IV)-Cl aquation, only first step."""
+def _ml_total_ligand_speciation(system, total_metal):
+    """Standard alpha calculation plotted against total ligand concentration."""
     x_lo, x_hi = system["x_range"]
-    log_L = np.linspace(x_lo, x_hi, 400)
-    L = 10.0 ** log_L
+    log_l_total = np.linspace(x_lo, x_hi, 400)
+    l_total = 10.0 ** log_l_total
 
-    K1 = 1e-2  # K1 = [aquated][Cl]/[hexa]
-    # ratio [aquated]/[hexa] = K1/[Cl]
-    ratio = K1 / L
-    frac_aq = ratio / (1 + ratio)
-    frac_hexa = 1 / (1 + ratio)
+    species = system["species"]
+    betas = np.array([10.0 ** s["log_beta"] for s in species])
+    ns = np.array([s["n"] for s in species])
+
+    def bound_ligand_at_free_l(free_l):
+        terms = betas * (free_l ** ns)
+        alpha = terms / terms.sum()
+        return total_metal * float(np.dot(ns, alpha)), alpha
+
+    free_l_values = []
+    alpha_values = []
+    for total_l in l_total:
+        lo = 0.0
+        hi = total_l
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            bound_l, _ = bound_ligand_at_free_l(mid)
+            balance = mid + bound_l - total_l
+            if balance > 0:
+                hi = mid
+            else:
+                lo = mid
+        free_l = 0.5 * (lo + hi)
+        _, alpha = bound_ligand_at_free_l(free_l)
+        free_l_values.append(free_l)
+        alpha_values.append(alpha)
+
+    alpha_matrix = np.array(alpha_values)
+    traces = []
+    for i, s in enumerate(species):
+        traces.append({
+            "x": log_l_total.tolist(),
+            "y": alpha_matrix[:, i].tolist(),
+            "name": s["name"],
+        })
+
+    info = (
+        "X-axis is total chloride. Free chloride is solved at each point from "
+        "[Cl]<sub>T</sub> = [Cl]<sub>free</sub> + total metal &times; "
+        "&Sigma; n&alpha;<sub>n</sub>."
+    )
+
+    return {
+        "traces": traces,
+        "x_label": "log total [Cl<sup>-</sup>] (M)",
+        "warning": None,
+        "info": info,
+    }
+
+
+def _log_beta_from_thermo(product_id, ligand_count, temp_k):
+    """Calculate Fe-Cl overall beta from formation Gibbs energies."""
+    if ligand_count == 0:
+        return 0.0
+
+    gas_constant = 8.314462618
+    denominator = 2.303 * gas_constant * temp_k
+    g_product = _thermo_g(NBS_THERMO[product_id], temp_k)
+    g_fe3 = _thermo_g(NBS_THERMO["Fe3+"], temp_k)
+    g_cl = _thermo_g(NBS_THERMO["Cl-"], temp_k)
+    delta_g_j = (g_product - g_fe3 - ligand_count * g_cl) * 1000.0
+    return -delta_g_j / denominator
+
+
+def _fe_cl_log_betas(system, temp_k):
+    temp_k = int(temp_k)
+    if temp_k not in system["supported_temp_k"]:
+        temp_k = min(system["supported_temp_k"], key=lambda t: abs(t - temp_k))
+    return [
+        _log_beta_from_thermo(s["thermo_id"], s["n"], temp_k)
+        for s in system["species"]
+    ], temp_k
+
+
+def _fe_cl_thermo_speciation(system, total_metal, temp_k):
+    """Fe-Cl alpha calculation using beta values from G(T)."""
+    log_betas, temp_k = _fe_cl_log_betas(system, temp_k)
+    dynamic_system = {
+        **system,
+        "species": [
+            {**s, "log_beta": log_betas[i]}
+            for i, s in enumerate(system["species"])
+        ],
+    }
+    result = _ml_log_speciation(dynamic_system, total_metal)
+    result["info"] = (
+        f"Fe-Cl beta values calculated at {temp_k} K from &Delta;G&deg;(T). "
+        + "; ".join(
+            f"log &beta;<sub>{s['n']}</sub> = {log_betas[i]:.2f}"
+            for i, s in enumerate(system["species"])
+            if s["n"] > 0
+        )
+        + "."
+    )
+    return result
+
+
+def _pt_solubility(system, target_pt):
+    """Pt(IV) chloride solubility window at the selected 25 C log K."""
+    pH_lo, pH_hi = system["x_range"]
+    cl_lo, cl_hi = system["y_range"]
+    pH = np.linspace(pH_lo, pH_hi, 180)
+    log_cl = np.linspace(cl_lo, cl_hi, 180)
+
+    params = system["species"][0]
+    log_k_25 = params["log_K_25"]
+    log_k_t = log_k_25
+
+    # log[Pt]diss = logK(T) + 6log[Cl-] - 4pH
+    log_pt = log_k_t + 6.0 * log_cl[:, None] - 4.0 * pH[None, :]
+    log_target = np.log10(target_pt)
+
+    contour_y = np.linspace(cl_lo, cl_hi, 180)
+    contour_x = (log_k_t + 6.0 * contour_y - log_target) / 4.0
+    mask = (contour_x >= pH_lo) & (contour_x <= pH_hi)
 
     traces = [
-        {"x": log_L.tolist(), "y": frac_hexa.tolist(), "name": "[PtCl<sub>6</sub>]<sup>2-</sup>"},
-        {"x": log_L.tolist(), "y": frac_aq.tolist(),   "name": "[PtCl<sub>5</sub>(H<sub>2</sub>O)]<sup>-</sup>"},
+        {
+            "type": "heatmap",
+            "x": pH.tolist(),
+            "y": log_cl.tolist(),
+            "z": log_pt.tolist(),
+            "name": "log dissolved Pt",
+        },
+        {
+            "type": "scatter",
+            "x": contour_x[mask].tolist(),
+            "y": contour_y[mask].tolist(),
+            "name": f"{target_pt:.1e} M Pt contour",
+        },
     ]
 
-    # Mass-balance check: 6 * [Pt total] vs [Cl] free
-    max_cn = system["max_cn"]
-    min_L = L.min()
-    approx_ok = (total_metal * max_cn) < (0.1 * min_L)
-    warning = None
-    if not approx_ok:
-        warning = (
-            f"Chloride mass-balance check: total Pt &times; 6 = {total_metal*6:.2e} M of "
-            f"Cl<sup>-</sup> is bound in [PtCl<sub>6</sub>]<sup>2-</sup> alone. "
-            f"Where this exceeds ~10% of free [Cl<sup>-</sup>] on the plot, the excess-ligand "
-            "approximation fails and the calculation is mass-balance inconsistent. "
-            "This is the deliberate teaching point of Problem Set 3 Q2(b)."
-        )
+    warning = (
+        "Simplified model: ideal activities, no sulfate competition, no activity-coefficient "
+        "corrections, no mineral-specific kinetics, and an illustrative 25 &deg;C log K. "
+        "Temperature dependence requires Pt Criss-Cobble thermodynamic data."
+    )
+    info = (
+        f"Using illustrative 25 &deg;C log K = {log_k_t:.2f}. "
+        "The model gives [Pt]<sub>diss</sub> &prop; [Cl<sup>-</sup>]<sup>6</sup>"
+        "[H<sup>+</sup>]<sup>4</sup>."
+    )
 
     return {
         "traces": traces,
         "x_label": system["x_label"],
+        "y_label": system["y_label"],
         "warning": warning,
+        "info": info,
+        "plot_type": "heatmap",
+        "z_label": "log dissolved Pt (M)",
+        "z_range": [-12, 0],
     }
 
 
@@ -380,6 +1238,380 @@ def _cu_nh3(system, total_metal):
     }
 
 
+def _g_from_cp_polynomial(entry, temp_k):
+    """Calculate G(T) from G298, S298, and the workbook Cp polynomial."""
+    temp_ref = 298.0
+    if temp_k == temp_ref:
+        return entry["g298"]
+
+    a, b, c, d = entry["cp"]
+    g_ref = entry["g298"]
+    s_ref = entry["s298"]
+
+    h_integral = (
+        a * (temp_k - temp_ref)
+        + b * 1e-3 * (temp_k ** 2 - temp_ref ** 2) / 2.0
+        + c * 1e5 * ((-1.0 / temp_k) + (1.0 / temp_ref))
+        + d * 1e-6 * (temp_k ** 3 - temp_ref ** 3) / 3.0
+    )
+    s_integral = (
+        a * np.log(temp_k / temp_ref)
+        + b * 1e-3 * (temp_k - temp_ref)
+        - c * 1e5 * (temp_k ** -2 - temp_ref ** -2) / 2.0
+        + d * 1e-6 * (temp_k ** 2 - temp_ref ** 2) / 2.0
+    )
+
+    h_ref = g_ref + temp_ref * s_ref / 1000.0
+    return h_ref + h_integral / 1000.0 - temp_k * (s_ref + s_integral) / 1000.0
+
+
+def _g_from_criss_cobble_avg_cp(entry, temp_k):
+    """Calculate G(T) using workbook Criss-Cobble average heat capacities."""
+    temp_ref = 298.0
+    if temp_k == temp_ref:
+        return entry["g298"]
+
+    avg_cp = entry["avg_cp"][int(temp_k)]
+    g_ref = entry["g298"]
+    s_ref = entry["s298"]
+    h_ref = g_ref + temp_ref * s_ref / 1000.0
+    return (
+        h_ref
+        + avg_cp * (temp_k - temp_ref) / 1000.0
+        - temp_k * (s_ref + avg_cp * np.log(temp_k / temp_ref)) / 1000.0
+    )
+
+
+def _criss_cobble_entropy(entry, temp_k):
+    """Estimate conventional ionic S(T) from Criss-Cobble ion-type constants."""
+    temp_k = int(temp_k)
+    if temp_k == 298:
+        return entry["s298"]
+
+    constants = CRISS_COBBLE[entry["ion_type"]][temp_k]
+    reference = CRISS_COBBLE[entry["ion_type"]][298]
+    h_reference = CRISS_COBBLE["simple_cation"][298]["h_plus_entropy"]
+    h_temp = CRISS_COBBLE["simple_cation"][temp_k]["h_plus_entropy"]
+    charge = entry["charge"]
+    s25_cal = entry["s298"] / 4.184
+    s_t_cal = (
+        constants["a"]
+        + constants["b"] * (s25_cal - charge * h_reference)
+        - charge * h_temp
+    )
+    return s_t_cal * 4.184
+
+
+def _g_from_criss_cobble_entropy(entry, temp_k):
+    """Calculate G(T) by converting Criss-Cobble entropy to average Cp."""
+    temp_ref = 298.0
+    if temp_k == temp_ref:
+        return entry["g298"]
+
+    s_t = _criss_cobble_entropy(entry, temp_k)
+    s_ref = entry["s298"]
+    avg_cp = (s_t - s_ref) / np.log(temp_k / temp_ref)
+    h_ref = entry["g298"] + temp_ref * s_ref / 1000.0
+    return (
+        h_ref
+        + avg_cp * (temp_k - temp_ref) / 1000.0
+        - temp_k * (s_ref + avg_cp * np.log(temp_k / temp_ref)) / 1000.0
+    )
+
+
+def _thermo_g(entry, temp_k):
+    if entry["kind"] == "cp":
+        return _g_from_cp_polynomial(entry, temp_k)
+    if entry["kind"] == "avg_cp":
+        return _g_from_criss_cobble_avg_cp(entry, temp_k)
+    if entry["kind"] == "criss_cobble":
+        return _g_from_criss_cobble_entropy(entry, temp_k)
+    if entry["kind"] == "constant_s":
+        temp_ref = 298.0
+        h_ref = entry["g298"] + temp_ref * entry["s298"] / 1000.0
+        return h_ref - temp_k * entry["s298"] / 1000.0
+    raise ValueError(f"unknown thermo entry kind: {entry['kind']}")
+
+
+def _fe_hematite_thermo_constants(temp_k):
+    """Return hematite dissolution constant from G(T)."""
+    temp_k = int(temp_k)
+    gas_constant = 8.314462618
+    denominator = 2.303 * gas_constant * temp_k
+
+    g_fe3 = _thermo_g(NBS_THERMO["Fe3+"], temp_k)
+    g_fe2o3 = _thermo_g(NBS_THERMO["Fe2O3"], temp_k)
+    g_h2o = _thermo_g(NBS_THERMO["H2O"], temp_k)
+
+    # Fe2O3(s) + 6H+ = 2Fe3+ + 3H2O(l); G(H+) = 0 by convention.
+    delta_g_j = (2.0 * g_fe3 + 3.0 * g_h2o - g_fe2o3) * 1000.0
+    return {
+        "log_hematite_diss": -delta_g_j / denominator,
+        "fe3_entropy": _criss_cobble_entropy(NBS_THERMO["Fe3+"], temp_k),
+    }
+
+
+def _fe_hematite_solubility(system, target_fe, temp_k):
+    """Hematite-controlled Fe solubility vs pH and chloride."""
+    pH_lo, pH_hi = system["x_range"]
+    cl_lo, cl_hi = system["y_range"]
+    pH = np.linspace(pH_lo, pH_hi, 180)
+    log_cl = np.linspace(cl_lo, cl_hi, 180)
+    cl = 10.0 ** log_cl
+
+    supported_temps = system["supported_temp_k"]
+    temp_k = int(temp_k)
+    if temp_k not in supported_temps:
+        temp_k = min(supported_temps, key=lambda t: abs(t - temp_k))
+
+    thermo_constants = _fe_hematite_thermo_constants(temp_k)
+    log_k = thermo_constants["log_hematite_diss"]
+
+    species = system["species"]
+    log_betas, temp_k = _fe_cl_log_betas(SYSTEMS["fe_cl"], temp_k)
+    betas = np.array([10.0 ** log_beta for log_beta in log_betas])
+    ns = np.array([s["n"] for s in species])
+    distribution = np.sum(betas[None, :] * np.power.outer(cl, ns), axis=1)
+
+    # K = [Fe3+]^2 / [H+]^6, so log[Fe3+]sat = 0.5*logK - 3*pH.
+    log_fe3_sat = 0.5 * log_k - 3.0 * pH
+    log_total_fe = log_fe3_sat[None, :] + np.log10(distribution)[:, None]
+
+    log_target = np.log10(target_fe)
+    contour_y = np.linspace(cl_lo, cl_hi, 180)
+    contour_cl = 10.0 ** contour_y
+    contour_distribution = np.sum(
+        betas[None, :] * np.power.outer(contour_cl, ns),
+        axis=1,
+    )
+    contour_x = (0.5 * log_k + np.log10(contour_distribution) - log_target) / 3.0
+    mask = (contour_x >= pH_lo) & (contour_x <= pH_hi)
+
+    traces = [
+        {
+            "type": "heatmap",
+            "x": pH.tolist(),
+            "y": log_cl.tolist(),
+            "z": log_total_fe.tolist(),
+            "name": "log dissolved Fe",
+        },
+        {
+            "type": "scatter",
+            "x": contour_x[mask].tolist(),
+            "y": contour_y[mask].tolist(),
+            "name": f"{target_fe:.1e} M Fe contour",
+        },
+    ]
+
+    info = (
+        f"Using hematite at {temp_k} K with log K = {log_k:.2f} for "
+        "Fe<sub>2</sub>O<sub>3</sub>(s) + 6H<sup>+</sup> &hArr; 2Fe<sup>3+</sup> "
+        "+ 3H<sub>2</sub>O. The free Fe<sup>3+</sup> saturation is converted to "
+        "total dissolved Fe through the chloride complexation denominator. "
+        + "; ".join(
+            f"log &beta;<sub>{s['n']}</sub> = {log_betas[i]:.2f}"
+            for i, s in enumerate(species)
+            if s["n"] > 0
+        )
+        + "."
+    )
+    warning = (
+        "Activities are treated as concentrations. Some higher Fe-Cl rows are calibrated "
+        "provisional rows until their scanned NBS entries are manually transcribed; see the "
+        "NBS Thermo Data tab."
+    )
+
+    return {
+        "traces": traces,
+        "x_label": system["x_label"],
+        "y_label": system["y_label"],
+        "warning": warning,
+        "info": info,
+        "plot_type": "heatmap",
+        "z_label": "log dissolved Fe (M)",
+        "z_range": [-12, 0],
+    }
+
+
+def _ni_thermo_constants(temp_k):
+    """Return beta and acid/solid constants calculated from G(T)."""
+    temp_k = int(temp_k)
+    gas_constant = 8.314462618
+    denominator = 2.303 * gas_constant * temp_k
+
+    g_ni = _thermo_g(NI_THERMO["Ni2+"], temp_k)
+    g_nh3 = _thermo_g(NI_THERMO["NH3"], temp_k)
+    g_nh4 = _thermo_g(NI_THERMO["NH4+"], temp_k)
+    g_h2o = _thermo_g(NI_THERMO["H2O"], temp_k)
+    g_ni_oh2 = _thermo_g(NI_THERMO["Ni(OH)2"], temp_k)
+
+    log_betas = [0.0]
+    for n in range(1, 7):
+        g_complex = _thermo_g(NI_THERMO[f"Ni(NH3){n}"], temp_k)
+        delta_g_j = (g_complex - g_ni - n * g_nh3) * 1000.0
+        log_betas.append(-delta_g_j / denominator)
+
+    # NH3 + H+ = NH4+
+    log_nh3_h_assoc = -((g_nh4 - g_nh3) * 1000.0) / denominator
+
+    # Ni(OH)2(s) + 2H+ = Ni2+ + 2H2O
+    log_ni_oh2_diss = -((g_ni + 2.0 * g_h2o - g_ni_oh2) * 1000.0) / denominator
+
+    return {
+        "log_betas": log_betas,
+        "log_nh3_h_assoc": log_nh3_h_assoc,
+        "log_ni_oh2_diss": log_ni_oh2_diss,
+    }
+
+
+def _ni_nh3_h2o(system, total_metal, total_nh3, temp_k):
+    """Ni(II)-NH3-H2O speciation vs pH, including Ni(OH)2(s)."""
+    pH_lo, pH_hi = system["x_range"]
+    pH = np.linspace(pH_lo, pH_hi, 400)
+    H = 10.0 ** (-pH)
+
+    supported_temps = system["supported_temp_k"]
+    temp_k = int(temp_k)
+    if temp_k not in supported_temps:
+        temp_k = min(supported_temps, key=lambda t: abs(t - temp_k))
+
+    species = system["species"]
+    thermo_constants = _ni_thermo_constants(temp_k)
+    betas = np.array([10.0 ** log_beta for log_beta in thermo_constants["log_betas"]])
+    ns = np.array([s["n"] for s in species])
+
+    nh3_h_assoc = 10.0 ** thermo_constants["log_nh3_h_assoc"]
+    ni_oh2_diss = 10.0 ** thermo_constants["log_ni_oh2_diss"]
+
+    free_nh3 = np.zeros_like(pH)
+    species_conc = np.zeros((len(pH), len(species)))
+    solid_conc = np.zeros_like(pH)
+    solid_persists = np.zeros_like(pH, dtype=bool)
+
+    def concentrations_at(ph_index, nh3_free):
+        factors = betas * (nh3_free ** ns)
+        total_per_free_ni = factors.sum()
+        ni2_if_all_dissolved = total_metal / total_per_free_ni
+        ni2_saturation = ni_oh2_diss * (H[ph_index] ** 2)
+        solid_here = ni2_if_all_dissolved > ni2_saturation
+        ni2_free = ni2_saturation if solid_here else ni2_if_all_dissolved
+        aqueous = factors * ni2_free
+        solid = max(total_metal - aqueous.sum(), 0.0)
+        return aqueous, solid, solid_here
+
+    for j in range(len(pH)):
+        # Solve NH3 mass balance:
+        # total NH3 = free NH3 + NH4+ + sum(n * Ni(NH3)n).
+        lo = 0.0
+        hi = max(total_nh3, 1e-30)
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            aqueous_mid, _, _ = concentrations_at(j, mid)
+            nh4_mid = nh3_h_assoc * H[j] * mid
+            bound_mid = float(np.dot(ns, aqueous_mid))
+            balance_mid = mid + nh4_mid + bound_mid - total_nh3
+            if balance_mid > 0:
+                hi = mid
+            else:
+                lo = mid
+
+        nh3_free = 0.5 * (lo + hi)
+        aqueous, solid, solid_here = concentrations_at(j, nh3_free)
+        free_nh3[j] = nh3_free
+        species_conc[j, :] = aqueous
+        solid_conc[j] = solid
+        solid_persists[j] = solid_here
+
+    traces = [
+        {
+            "x": pH.tolist(),
+            "y": (solid_conc / total_metal).tolist(),
+            "name": "Ni(OH)<sub>2</sub>(s)",
+        }
+    ]
+    for i, s in enumerate(species):
+        traces.append({
+            "x": pH.tolist(),
+            "y": (species_conc[:, i] / total_metal).tolist(),
+            "name": s["name"],
+        })
+
+    solid_indices = np.where(solid_persists)[0]
+    if solid_indices.size:
+        pH_first = float(pH[solid_indices[0]])
+        pH_last = float(pH[solid_indices[-1]])
+        solid_note = (
+            f"Ni(OH)<sub>2</sub>(s) is stable from about pH {pH_first:.1f} "
+            f"to {pH_last:.1f} at these settings."
+        )
+    else:
+        solid_note = "All Ni remains dissolved across the plotted pH range at these settings."
+
+    info = (
+        f"Using workbook thermodynamic data at {temp_k} K and total NH<sub>3</sub> = "
+        f"{total_nh3:.2e} M. Free NH<sub>3</sub> is solved from the full ammonia "
+        f"mass balance, including NH<sub>4</sub><sup>+</sup> and Ni-bound ammonia. "
+        "Beta values are calculated from &Delta;G&deg;(T), using Criss-Cobble average "
+        "heat capacities for aqueous ions and complexes. "
+        f"{solid_note}"
+    )
+
+    return {
+        "traces": traces,
+        "x_label": system["x_label"],
+        "warning": None,
+        "info": info,
+    }
+
+
+def _nbs_thermo_table():
+    rows = []
+    for species_id, entry in NBS_THERMO.items():
+        cp = entry.get("cp")
+        rows.append({
+            "id": species_id,
+            "species": entry["display"],
+            "phase": entry["phase"],
+            "model": entry["kind"],
+            "g298": entry["g298"],
+            "s298": entry["s298"],
+            "charge": entry.get("charge", ""),
+            "ion_type": entry.get("ion_type", ""),
+            "cp": "" if cp is None else ", ".join(f"{v:g}" for v in cp),
+            "source": entry["source"],
+            "note": entry["note"],
+        })
+
+    beta_rows = []
+    fe_system = SYSTEMS["fe_cl"]
+    for temp_k in fe_system["supported_temp_k"]:
+        log_betas, _ = _fe_cl_log_betas(fe_system, temp_k)
+        beta_rows.append({
+            "temp_k": temp_k,
+            **{
+                f"log_beta_{s['n']}": log_betas[i]
+                for i, s in enumerate(fe_system["species"])
+                if s["n"] > 0
+            },
+        })
+
+    return {
+        "plot_type": "thermo_table",
+        "rows": rows,
+        "beta_rows": beta_rows,
+        "warning": (
+            "The Wagman NBS PDF in Example speciation is scanned, so the app uses a curated "
+            "thermo table rather than automatic PDF extraction. Rows labelled calibrated "
+            "provisional should be replaced when those NBS entries are manually transcribed."
+        ),
+        "info": (
+            "Fe-Cl beta values are calculated from these rows using "
+            "log &beta;<sub>n</sub>(T) = -&Delta;G&deg;<sub>formation</sub>(T)/(2.303RT)."
+        ),
+        "x_label": "",
+    }
+
+
 # -----------------------------------------------------------------------------
 # Routes
 # -----------------------------------------------------------------------------
@@ -392,6 +1624,12 @@ def index():
             "notes": v["notes"],
             "default_total_metal_log": v["default_total_metal_log"],
             "default_cl": v.get("default_cl"),
+            "default_temp_k": v.get("default_temp_k"),
+            "supported_temp_k": v.get("supported_temp_k"),
+            "default_total_nh3": v.get("default_total_nh3"),
+            "supports_total_ligand_axis": v.get("supports_total_ligand_axis", False),
+            "hide_total_metal_control": v.get("hide_total_metal_control", False),
+            "total_metal_log_max": v.get("total_metal_log_max", 0),
             "metal": v["metal"],
             "constants": [
                 {"label": s["name"], **{kk: vv for kk, vv in s.items() if kk != "name"}}
@@ -414,15 +1652,35 @@ def speciation(system_id):
     ))
 
     kind = system["kind"]
-    if kind == "ml_log":
-        result = _ml_log_speciation(system, total_metal)
-    elif kind == "pt_aquation":
-        result = _pt_aquation(system, total_metal)
+    if kind == "metal_hydrolysis":
+        result = _metal_hydrolysis_speciation(system, total_metal)
+    elif kind == "ml_log":
+        ligand_axis = request.args.get("ligand_axis", "free")
+        if ligand_axis == "total" and system.get("supports_total_ligand_axis"):
+            result = _ml_total_ligand_speciation(system, total_metal)
+        else:
+            result = _ml_log_speciation(system, total_metal)
+    elif kind == "fe_cl_thermo":
+        temp_k = int(float(request.args.get("temp_k", system.get("default_temp_k", 298))))
+        result = _fe_cl_thermo_speciation(system, total_metal, temp_k)
+    elif kind == "pt_solubility":
+        result = _pt_solubility(system, total_metal)
+    elif kind == "fe_hematite_solubility":
+        temp_k = int(float(request.args.get("temp_k", system.get("default_temp_k", 298))))
+        result = _fe_hematite_solubility(system, total_metal, temp_k)
     elif kind == "au_cl_oh":
         free_cl = float(request.args.get("free_cl", system.get("default_cl", 1.0)))
         result = _au_cl_oh(system, total_metal, free_cl)
     elif kind == "cu_nh3":
         result = _cu_nh3(system, total_metal)
+    elif kind == "ni_nh3_h2o":
+        total_nh3 = float(request.args.get("total_nh3", system.get("default_total_nh3", 6.0)))
+        temp_k = int(float(request.args.get("temp_k", system.get("default_temp_k", 298))))
+        result = _ni_nh3_h2o(system, total_metal, total_nh3, temp_k)
+    elif kind == "thermo_table":
+        result = _nbs_thermo_table()
+    elif kind == "hydrolysis_summary_table":
+        result = _first_hydrolysis_table(system)
     else:
         return jsonify({"error": "unknown kind"}), 500
 
@@ -433,4 +1691,5 @@ def speciation(system_id):
 if __name__ == "__main__":
     import os
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
+    host = os.environ.get("HOST", "0.0.0.0")
+    app.run(host=host, port=port, debug=False)

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Speciation Diagrams — Day 1 Short Course</title>
+<title>Speciation Diagrams</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
@@ -136,6 +136,36 @@
     color: var(--muted);
     font-weight: 500;
   }
+  .thermo-wrap {
+    max-height: 540px;
+    overflow: auto;
+  }
+  table.thermo {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+  table.thermo th, table.thermo td {
+    text-align: left;
+    vertical-align: top;
+    padding: 6px 8px;
+    border-bottom: 1px solid #eee;
+  }
+  table.thermo th {
+    position: sticky;
+    top: 0;
+    background: #fff;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  table.thermo td.num {
+    font-family: ui-monospace, monospace;
+    white-space: nowrap;
+  }
+  table.thermo td.highlight {
+    background: #fff4cc;
+    box-shadow: inset 0 0 0 1px #e0b64b;
+  }
   footer {
     max-width: 1200px;
     margin: 0 auto;
@@ -149,7 +179,6 @@
 
 <header>
   <h1>Speciation Diagrams</h1>
-  <p>Day 1 — Complexation Chemistry &amp; Chloride Hydrometallurgy</p>
 </header>
 
 <main>
@@ -176,9 +205,8 @@
 </main>
 
 <footer>
-  Calculations use the excess-ligand approximation throughout. Constants are simplified teaching values
-  at 25&nbsp;&deg;C; see course packet appendix for caveats. A warning banner appears where the
-  approximation is dubious.
+  Calculations use simplified equilibrium constants at 25&nbsp;&deg;C unless a temperature-dependent
+  model is specified. Warning banners identify important model assumptions.
 </footer>
 
 <script>
@@ -187,16 +215,34 @@ const SYSTEMS = {{ systems | tojson }};
 let currentSystem = "cd_cl";
 let currentTotalMetal = Math.pow(10, SYSTEMS[currentSystem].default_total_metal_log);
 let currentFreeCl = SYSTEMS[currentSystem].default_cl || 1.0;
+let currentTempK = SYSTEMS[currentSystem].default_temp_k || 298;
+let currentTotalNh3 = SYSTEMS[currentSystem].default_total_nh3 || 1.0;
+let currentLigandAxis = "free";
 
 function buildControls() {
   const s = SYSTEMS[currentSystem];
   const c = document.getElementById("controls");
-  let html = `
-    <label>Total metal concentration (M)</label>
-    <input type="range" id="totalMetal" min="-6" max="0" step="0.1"
-           value="${Math.log10(currentTotalMetal).toFixed(1)}">
-    <div class="val" id="totalMetalVal"></div>
-  `;
+  if (s.kind === "thermo_table") {
+    c.innerHTML = `<div class="val">Thermodynamic source rows and calculated Fe-Cl beta values.</div>`;
+    return;
+  }
+  if (s.kind === "hydrolysis_summary_table") {
+    c.innerHTML = `<div class="val">First-hydrolysis pH comparison at fixed analytical metal concentrations.</div>`;
+    return;
+  }
+  const metalLabel = s.kind === "pt_solubility"
+    ? "Target dissolved Pt contour (M)"
+    : s.kind === "fe_hematite_solubility"
+      ? "Target dissolved Fe contour (M)"
+    : "Total metal concentration (M)";
+  let html = s.hide_total_metal_control
+    ? `<div class="val">Dilute mononuclear model: total Ni &lt; 1.0e-3 M.</div>`
+    : `
+      <label>${metalLabel}</label>
+      <input type="range" id="totalMetal" min="${s.total_metal_log_min ?? -6}" max="${s.total_metal_log_max ?? 0}" step="0.1"
+             value="${Math.log10(currentTotalMetal).toFixed(1)}">
+      <div class="val" id="totalMetalVal"></div>
+    `;
   if (s.kind === "au_cl_oh") {
     html += `
       <label>Free [Cl<sup>-</sup>] (M)</label>
@@ -205,16 +251,45 @@ function buildControls() {
       <div class="val" id="freeClVal"></div>
     `;
   }
+  if (s.kind === "ni_nh3_h2o") {
+    html += `
+      <label>Total NH<sub>3</sub> concentration (M)</label>
+      <input type="range" id="totalNh3" min="-3" max="1" step="0.1"
+             value="${Math.log10(currentTotalNh3).toFixed(1)}">
+      <div class="val" id="totalNh3Val"></div>
+    `;
+  }
+  if (s.supported_temp_k) {
+    const tempOptions = s.supported_temp_k.map(t => {
+      const celsius = Math.round(t - 273);
+      return `<option value="${t}">${t} K (${celsius} &deg;C)</option>`;
+    }).join("");
+    html += `
+      <label>Temperature</label>
+      <select id="tempK">${tempOptions}</select>
+    `;
+  }
+  if (s.supports_total_ligand_axis) {
+    html += `
+      <label>Chloride x-axis</label>
+      <select id="ligandAxis">
+        <option value="free">Free [Cl<sup>-</sup>]</option>
+        <option value="total">Total [Cl<sup>-</sup>]</option>
+      </select>
+    `;
+  }
   c.innerHTML = html;
 
-  const updateMetalVal = () => {
-    const v = parseFloat(document.getElementById("totalMetal").value);
-    currentTotalMetal = Math.pow(10, v);
-    document.getElementById("totalMetalVal").innerHTML =
-      `${currentTotalMetal.toExponential(2)} M (10<sup>${v.toFixed(1)}</sup>)`;
-  };
-  updateMetalVal();
-  document.getElementById("totalMetal").oninput = () => { updateMetalVal(); fetchPlot(); };
+  if (!s.hide_total_metal_control) {
+    const updateMetalVal = () => {
+      const v = parseFloat(document.getElementById("totalMetal").value);
+      currentTotalMetal = Math.pow(10, v);
+      document.getElementById("totalMetalVal").innerHTML =
+        `${currentTotalMetal.toExponential(2)} M (10<sup>${v.toFixed(1)}</sup>)`;
+    };
+    updateMetalVal();
+    document.getElementById("totalMetal").oninput = () => { updateMetalVal(); fetchPlot(); };
+  }
 
   if (s.kind === "au_cl_oh") {
     const updateClVal = () => {
@@ -226,6 +301,36 @@ function buildControls() {
     updateClVal();
     document.getElementById("freeCl").oninput = () => { updateClVal(); fetchPlot(); };
   }
+
+  if (s.kind === "ni_nh3_h2o") {
+    const updateNh3Val = () => {
+      const v = parseFloat(document.getElementById("totalNh3").value);
+      currentTotalNh3 = Math.pow(10, v);
+      document.getElementById("totalNh3Val").innerHTML =
+        `${currentTotalNh3.toExponential(2)} M (10<sup>${v.toFixed(1)}</sup>)`;
+    };
+    updateNh3Val();
+    document.getElementById("totalNh3").oninput = () => { updateNh3Val(); fetchPlot(); };
+
+  }
+
+  if (s.supported_temp_k) {
+    const tempSelect = document.getElementById("tempK");
+    tempSelect.value = String(currentTempK);
+    tempSelect.onchange = () => {
+      currentTempK = parseInt(tempSelect.value, 10);
+      fetchPlot();
+    };
+  }
+
+  if (s.supports_total_ligand_axis) {
+    const axisSelect = document.getElementById("ligandAxis");
+    axisSelect.value = currentLigandAxis;
+    axisSelect.onchange = () => {
+      currentLigandAxis = axisSelect.value;
+      fetchPlot();
+    };
+  }
 }
 
 function buildConstantsTable() {
@@ -236,6 +341,14 @@ function buildConstantsTable() {
     log_beta: "log &beta;<sub>n</sub>",
     swap_n: "n (OH&rarr;Cl)",
     log_K_swap: "log K (effective)",
+    log_K_25: "log K, 25 &deg;C",
+    log_beta_298: "log &beta;, 298 K",
+    log_beta_333: "log &beta;, 333 K",
+    thermo_id: "thermo row",
+    source: "source",
+    hydrolysis_n: "hydrolysis n",
+    step_pK: "step pK",
+    overall_log_k: "overall log K",
   };
   const headers = Object.keys(s.constants[0]).filter(k => k !== "label");
   let html = `<thead><tr><th>Species</th>`;
@@ -255,17 +368,134 @@ async function fetchPlot() {
   if (SYSTEMS[currentSystem].kind === "au_cl_oh") {
     params.append("free_cl", currentFreeCl);
   }
+  if (SYSTEMS[currentSystem].kind === "ni_nh3_h2o") {
+    params.append("total_nh3", currentTotalNh3);
+  }
+  if (SYSTEMS[currentSystem].supported_temp_k) {
+    params.append("temp_k", currentTempK);
+  }
+  if (SYSTEMS[currentSystem].supports_total_ligand_axis) {
+    params.append("ligand_axis", currentLigandAxis);
+  }
   const r = await fetch(`/api/speciation/${currentSystem}?` + params.toString());
   const data = await r.json();
 
-  const traces = data.traces.map(t => ({
-    x: t.x,
-    y: t.y,
-    name: t.name,
-    type: "scatter",
-    mode: "lines",
-    hovertemplate: `${t.name}<br>%{x:.3f}, %{y:.3f}<extra></extra>`,
-  }));
+  if (data.plot_type === "thermo_table" || data.plot_type === "hydrolysis_summary_table") {
+    Plotly.purge("chart");
+    const fmt = (v, key = "") => {
+      if (typeof v !== "number") return v;
+      if (key.startsWith("sqrt_ck1_")) return v.toExponential(2);
+      if (key.startsWith("ph_")) return v.toFixed(2);
+      if (key === "pK1") return v.toFixed(1);
+      return v.toFixed(3);
+    };
+    let html = `<div class="thermo-wrap">`;
+    if (data.plot_type === "thermo_table") {
+      html += `
+        <table class="thermo">
+          <thead><tr>
+            <th>ID</th><th>Species</th><th>Phase</th><th>Model</th>
+            <th>&Delta;G&deg;<sub>298</sub><br>(kJ/mol)</th>
+            <th>S&deg;<sub>298</sub><br>(J/mol/K)</th>
+            <th>Charge</th><th>Ion type</th><th>Cp coefficients</th><th>Source</th><th>Note</th>
+          </tr></thead><tbody>`;
+      data.rows.forEach(row => {
+        html += `<tr>
+          <td class="num">${row.id}</td>
+          <td>${row.species}</td>
+          <td>${row.phase}</td>
+          <td class="num">${row.model}</td>
+          <td class="num">${fmt(row.g298)}</td>
+          <td class="num">${fmt(row.s298)}</td>
+          <td class="num">${row.charge}</td>
+          <td class="num">${row.ion_type}</td>
+          <td class="num">${row.cp}</td>
+          <td>${row.source}</td>
+          <td>${row.note}</td>
+        </tr>`;
+      });
+      html += `</tbody></table>
+        <h2 style="margin-top:18px;">Calculated Fe-Cl log beta</h2>
+        <table class="thermo">
+          <thead><tr><th>T (K)</th><th>log &beta;<sub>1</sub></th><th>log &beta;<sub>2</sub></th><th>log &beta;<sub>3</sub></th><th>log &beta;<sub>4</sub></th></tr></thead><tbody>`;
+      data.beta_rows.forEach(row => {
+        html += `<tr>
+          <td class="num">${row.temp_k}</td>
+          <td class="num">${fmt(row.log_beta_1)}</td>
+          <td class="num">${fmt(row.log_beta_2)}</td>
+          <td class="num">${fmt(row.log_beta_3)}</td>
+          <td class="num">${fmt(row.log_beta_4)}</td>
+        </tr>`;
+      });
+      html += `</tbody></table>`;
+    } else {
+      html += `<table class="thermo"><thead><tr>`;
+      data.columns.forEach(col => html += `<th>${col.label}</th>`);
+      html += `</tr></thead><tbody>`;
+      data.rows.forEach(row => {
+        html += `<tr>`;
+        data.columns.forEach(col => {
+          const classes = [];
+          if (typeof row[col.key] === "number") classes.push("num");
+          if (row.highlight && row.highlight[col.key]) classes.push("highlight");
+          const cls = classes.length ? ` class="${classes.join(" ")}"` : "";
+          html += `<td${cls}>${fmt(row[col.key], col.key)}</td>`;
+        });
+        html += `</tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    html += `</div>`;
+    document.getElementById("chart").innerHTML = html;
+
+    const m = document.getElementById("messages");
+    let msgHtml = "";
+    if (data.warning) {
+      msgHtml += `<div class="warning"><strong>Data note:</strong> ${data.warning}</div>`;
+    }
+    if (data.info) {
+      msgHtml += `<div class="info">${data.info}</div>`;
+    }
+    m.innerHTML = msgHtml;
+    document.getElementById("notes").innerHTML = SYSTEMS[currentSystem].notes;
+    return;
+  }
+
+  const traces = data.plot_type === "heatmap"
+    ? data.traces.map(t => {
+        if (t.type === "heatmap") {
+          return {
+            x: t.x,
+            y: t.y,
+            z: t.z,
+            name: t.name,
+            type: "heatmap",
+            colorscale: "Viridis",
+            zmin: data.z_range[0],
+            zmax: data.z_range[1],
+            colorbar: { title: { text: data.z_label } },
+            hovertemplate: `pH %{x:.2f}<br>log[Cl-] %{y:.2f}<br>${data.z_label}: %{z:.2f}<extra></extra>`,
+          };
+        }
+        return {
+          x: t.x,
+          y: t.y,
+          name: t.name,
+          type: "scatter",
+          mode: "lines",
+          line: t.line || { color: "#111", width: 3 },
+          hovertemplate: `${t.name}<br>pH %{x:.2f}<br>log[Cl-] %{y:.2f}<extra></extra>`,
+        };
+      })
+    : data.traces.map(t => ({
+        x: t.x,
+        y: t.y,
+        name: t.name,
+        type: "scatter",
+        mode: "lines",
+        line: t.line,
+        hovertemplate: `${t.name}<br>%{x:.3f}, %{y:.3f}<extra></extra>`,
+      }));
 
   const layout = {
     title: { text: data.title, font: { size: 16 } },
@@ -274,10 +504,10 @@ async function fetchPlot() {
       type: data.x_log ? "log" : "linear",
     },
     yaxis: {
-      title: { text: "Fraction of total metal" },
-      range: [0, 1.05],
+      title: { text: data.plot_type === "heatmap" ? data.y_label : "Fraction of total metal" },
+      range: data.plot_type === "heatmap" ? undefined : [0, 1.05],
     },
-    margin: { l: 60, r: 20, t: 50, b: 60 },
+    margin: { l: 70, r: data.plot_type === "heatmap" ? 90 : 20, t: 50, b: 60 },
     legend: { orientation: "h", y: -0.18 },
     paper_bgcolor: "#fff",
     plot_bgcolor: "#fff",
@@ -302,6 +532,9 @@ function selectSystem(sid) {
   currentSystem = sid;
   currentTotalMetal = Math.pow(10, SYSTEMS[sid].default_total_metal_log);
   currentFreeCl = SYSTEMS[sid].default_cl || 1.0;
+  currentTempK = SYSTEMS[sid].default_temp_k || 298;
+  currentTotalNh3 = SYSTEMS[sid].default_total_nh3 || 1.0;
+  currentLigandAxis = "free";
   document.querySelectorAll("#systemList li").forEach(li => {
     li.classList.toggle("active", li.dataset.system === sid);
   });
@@ -314,7 +547,7 @@ document.querySelectorAll("#systemList li").forEach(li => {
   li.addEventListener("click", () => selectSystem(li.dataset.system));
 });
 
-selectSystem("cd_cl");
+selectSystem("ca_hydrolysis");
 </script>
 
 </body>
