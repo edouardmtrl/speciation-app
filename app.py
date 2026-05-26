@@ -50,7 +50,7 @@ SYSTEMS = {
                 "overall_log_k": -27.3,
             },
         ],
-        "default_total_metal_log": -4,
+        "default_total_metal_log": -2,
         "total_metal_log_min": -8,
         "total_metal_log_max": 0,
         "kind": "metal_hydrolysis",
@@ -97,7 +97,7 @@ SYSTEMS = {
                 "overall_log_k": -19.3,
             },
         ],
-        "default_total_metal_log": -4,
+        "default_total_metal_log": -2,
         "total_metal_log_min": -8,
         "kind": "metal_hydrolysis",
         "max_cn": 0,
@@ -179,6 +179,82 @@ SYSTEMS = {
             "The square-root estimate treats [H<sup>+</sup>] &asymp; (CK<sub>1</sub>)<sup>1/2</sup>."
         ),
     },
+    "cn_acid_base": {
+        "title": "Cyanide acid-base speciation",
+        "x_label": "pH",
+        "x_range": [4, 14],
+        "metal": "",
+        "species": [
+            {"name": "HCN(aq)", "charge": 0},
+            {"name": "CN<sup>-</sup>", "charge": -1},
+        ],
+        "default_total_metal_log": -4,
+        "hide_total_metal_control": True,
+        "kind": "acid_base",
+        "max_cn": 0,
+        "pKa": 9.2,
+        "acid": "HCN(aq)",
+        "base": "CN<sup>-</sup>",
+        "notes": (
+            "HCN/CN<sup>-</sup> acid-base distribution as a function of imposed pH. "
+            "The buffer point is pH = pK<sub>a</sub> = 9.2, where HCN(aq) and "
+            "CN<sup>-</sup> have equal fractions. Under ideal dilute assumptions the "
+            "fractions depend on pH and pK<sub>a</sub>, not on total cyanide concentration."
+        ),
+    },
+    "sulfuric_acid": {
+        "title": "Sulfuric acid speciation",
+        "x_label": "Total analytical H<sub>2</sub>SO<sub>4</sub> (M)",
+        "y_label": "Fraction of original acid protons",
+        "x_range": [-4, 0],
+        "metal": "",
+        "species": [
+            {"name": "H<sub>2</sub>SO<sub>4</sub>(aq)", "charge": 0},
+            {"name": "HSO<sub>4</sub><sup>-</sup>", "charge": -1},
+            {"name": "SO<sub>4</sub><sup>2-</sup>", "charge": -2},
+        ],
+        "default_total_metal_log": -4,
+        "hide_total_metal_control": True,
+        "kind": "sulfuric_acid",
+        "max_cn": 0,
+        "log_k_so4_h": 1.98,
+        "log_k_hso4_h": -3.0,
+        "notes": (
+            "Sulfuric acid hydrogen distribution as a function of total analytical acid concentration. "
+            "The equations are entered in the Sill&eacute;n and Martell association direction: "
+            "SO<sub>4</sub><sup>2-</sup> + H<sup>+</sup> &hArr; HSO<sub>4</sub><sup>-</sup> "
+            "with log K = 1.98, and HSO<sub>4</sub><sup>-</sup> + H<sup>+</sup> &hArr; "
+            "H<sub>2</sub>SO<sub>4</sub>(aq) with log K &asymp; -3. This is equivalent to "
+            "pK<sub>a2</sub> = 1.98 and pK<sub>a1</sub> &asymp; -3 in the acid-dissociation direction. "
+            "The plotted fractions track where the original acid protons reside: bound in "
+            "H<sub>2</sub>SO<sub>4</sub>, bound in HSO<sub>4</sub><sup>-</sup>, or free as H<sup>+</sup>."
+        ),
+    },
+    "pb_cl": {
+        "title": "Pb(II)-Cl",
+        "x_label": "log [Cl<sup>-</sup>] (M)",
+        "x_range": [-4, 2],
+        "metal": "Pb",
+        # Overall formation constants from Example speciation/3c - Speciation.pptx, slide 23.
+        "species": [
+            {"name": "Pb<sup>2+</sup>", "n": 0, "log_beta": 0.00},
+            {"name": "PbCl<sup>+</sup>", "n": 1, "log_beta": 1.60},
+            {"name": "PbCl<sub>2</sub>(aq)", "n": 2, "log_beta": 1.78},
+            {"name": "PbCl<sub>3</sub><sup>-</sup>", "n": 3, "log_beta": 1.68},
+            {"name": "PbCl<sub>4</sub><sup>2-</sup>", "n": 4, "log_beta": 1.48},
+        ],
+        "default_total_metal_log": -2,
+        "kind": "ml_log",
+        "supports_total_ligand_axis": True,
+        "max_cn": 4,
+        "notes": (
+            "Pb(II) chloride speciation vs. free [Cl<sup>-</sup>], using log &beta; values "
+            "from the Pb-Cl speciation slide: 1.60, 1.78, 1.68, and 1.48 for "
+            "PbCl<sup>+</sup> through PbCl<sub>4</sub><sup>2-</sup>. In total-chloride mode, "
+            "free chloride is solved from the chloride mass balance. The difference between "
+            "free and total chloride becomes visible when total Pb is comparable with total chloride."
+        ),
+    },
     "cd_cl": {
         "title": "Cd(II)-Cl",
         "x_label": "log [Cl<sup>-</sup>] (M)",
@@ -199,6 +275,63 @@ SYSTEMS = {
             "25 &deg;C. At [Cl<sup>-</sup>] = 0.01 M the dominant species are "
             "Cd<sup>2+</sup> and CdCl<sup>+</sup>; at 4 M the higher "
             "chlorocomplexes dominate."
+        ),
+    },
+    "pb_cl_solubility": {
+        "title": "Pb(II)-Cl solubility",
+        "x_label": "Free [Cl<sup>-</sup>] (M)",
+        "y_label": "Fraction of total Pb",
+        "x_range": [-4, 1],
+        "metal": "Pb",
+        "species": [
+            {"name": "Pb<sup>2+</sup>", "n": 0, "log_beta": 0.00},
+            {"name": "PbCl<sup>+</sup>", "n": 1, "log_beta": 1.60},
+            {"name": "PbCl<sub>2</sub>(aq)", "n": 2, "log_beta": 1.78},
+            {"name": "PbCl<sub>3</sub><sup>-</sup>", "n": 3, "log_beta": 1.68},
+            {"name": "PbCl<sub>4</sub><sup>2-</sup>", "n": 4, "log_beta": 1.48},
+        ],
+        "default_total_metal_log": -4,
+        "kind": "pb_cl_solubility",
+        "max_cn": 4,
+        "ksp_pbcl2": 1.5e-5,
+        "notes": (
+            "Pb(II)-Cl inventory diagram at imposed free chloride. The calculation first "
+            "distributes total Pb among aqueous Pb-Cl complexes, then applies the "
+            "PbCl<sub>2</sub>(s) saturation cap using K<sub>sp</sub> = "
+            "[Pb<sup>2+</sup>][Cl<sup>-</sup>]<sup>2</sup> = 1.5 &times; 10<sup>-5</sup>. "
+            "Any Pb above the dissolved solubility is tracked as PbCl<sub>2</sub>(s)."
+        ),
+    },
+    "meissner": {
+        "title": "Meissner mixed-electrolyte activities",
+        "x_label": "",
+        "x_range": [0, 1],
+        "metal": "",
+        "species": [
+            {"name": "NaCl", "q25": 2.23, "cation": "Na<sup>+</sup>", "anion": "Cl<sup>-</sup>"},
+            {"name": "KCl", "q25": 0.91, "cation": "K<sup>+</sup>", "anion": "Cl<sup>-</sup>"},
+            {"name": "MgCl<sub>2</sub>", "q25": 2.90, "cation": "Mg<sup>2+</sup>", "anion": "Cl<sup>-</sup>"},
+            {"name": "NiCl<sub>2</sub>", "q25": 2.33, "cation": "Ni<sup>2+</sup>", "anion": "Cl<sup>-</sup>"},
+            {"name": "Na<sub>2</sub>SO<sub>4</sub>", "q25": -1.94, "cation": "Na<sup>+</sup>", "anion": "SO<sub>4</sub><sup>2-</sup>"},
+            {"name": "K<sub>2</sub>SO<sub>4</sub>", "q25": -0.25, "cation": "K<sup>+</sup>", "anion": "SO<sub>4</sub><sup>2-</sup>"},
+            {"name": "MgSO<sub>4</sub>", "q25": 0.15, "cation": "Mg<sup>2+</sup>", "anion": "SO<sub>4</sub><sup>2-</sup>"},
+            {"name": "NaNO<sub>3</sub>", "q25": -0.39, "cation": "Na<sup>+</sup>", "anion": "NO<sub>3</sub><sup>-</sup>"},
+            {"name": "KNO<sub>3</sub>", "q25": -2.33, "cation": "K<sup>+</sup>", "anion": "NO<sub>3</sub><sup>-</sup>"},
+            {"name": "NH<sub>4</sub>NO<sub>3</sub>", "q25": -1.15, "cation": "NH<sub>4</sub><sup>+</sup>", "anion": "NO<sub>3</sub><sup>-</sup>"},
+            {"name": "HCl", "q25": 6.69, "cation": "H<sup>+</sup>", "anion": "Cl<sup>-</sup>"},
+        ],
+        "default_total_metal_log": -4,
+        "hide_total_metal_control": True,
+        "kind": "meissner",
+        "max_cn": 0,
+        "default_temp_c": 25,
+        "notes": (
+            "Meissner mixed-electrolyte activity-coefficient calculator for strong electrolytes. "
+            "Inputs are treated as molalities, which is the concentration scale used in the "
+            "Meissner equations. The embedded q values are the 25 &deg;C constants reported or "
+            "used in the Meissner paper examples; NiCl<sub>2</sub> is fitted to the supplied "
+            "1.5 molal calibration point. Water activity is calculated from the Gibbs-Duhem "
+            "integral and mixed-solution product rule."
         ),
     },
     "fe_cl": {
@@ -250,31 +383,6 @@ SYSTEMS = {
             "3H<sub>2</sub>O using the Assignment 1 thermodynamic table and Criss-Cobble "
             "simple-cation entropy constants. Total dissolved Fe is then amplified by chloride "
             "complexation using beta values calculated from &Delta;G&deg;(T)."
-        ),
-    },
-    "pb_cl": {
-        "title": "Pb(II)-Cl",
-        "x_label": "log [Cl<sup>-</sup>] (M)",
-        "x_range": [-4, 2],
-        "metal": "Pb",
-        # Overall formation constants from Example speciation/3c - Speciation.pptx, slide 23.
-        "species": [
-            {"name": "Pb<sup>2+</sup>", "n": 0, "log_beta": 0.00},
-            {"name": "PbCl<sup>+</sup>", "n": 1, "log_beta": 1.60},
-            {"name": "PbCl<sub>2</sub>(aq)", "n": 2, "log_beta": 1.78},
-            {"name": "PbCl<sub>3</sub><sup>-</sup>", "n": 3, "log_beta": 1.68},
-            {"name": "PbCl<sub>4</sub><sup>2-</sup>", "n": 4, "log_beta": 1.48},
-        ],
-        "default_total_metal_log": -4,
-        "kind": "ml_log",
-        "supports_total_ligand_axis": True,
-        "max_cn": 4,
-        "notes": (
-            "Pb(II) chloride speciation vs. free [Cl<sup>-</sup>], using log &beta; values "
-            "from the Pb-Cl speciation slide: 1.60, 1.78, 1.68, and 1.48 for "
-            "PbCl<sup>+</sup> through PbCl<sub>4</sub><sup>2-</sup>. The plot uses free "
-            "chloride directly; plotting against total chloride would require solving the "
-            "chloride mass balance shown in the companion slides."
         ),
     },
     "pt_sol": {
@@ -367,7 +475,7 @@ SYSTEMS = {
             "(weak-base approximation, [OH<sup>-</sup>] = &radic;(K<sub>b</sub>&middot;[NH<sub>3</sub>])). "
             "Below a critical [NH<sub>3</sub>], Cu(OH)<sub>2</sub>(s) is stable and only a "
             "small fraction of Cu is in solution. Above it, the tetraammine grows in and "
-            "all Cu dissolves. Matches Problem Set 1 Q3."
+            "all Cu dissolves."
         ),
     },
     "ni_nh3_h2o": {
@@ -902,6 +1010,226 @@ def _metal_hydrolysis_speciation(system, total_metal):
     }
 
 
+def _acid_base_speciation(system):
+    """Monoprotic acid-base distribution vs imposed pH."""
+    pH_lo, pH_hi = system["x_range"]
+    pH = np.linspace(pH_lo, pH_hi, 400)
+    pKa = float(system["pKa"])
+    base_over_acid = 10.0 ** (pH - pKa)
+    acid_fraction = 1.0 / (1.0 + base_over_acid)
+    base_fraction = base_over_acid / (1.0 + base_over_acid)
+
+    return {
+        "traces": [
+            {
+                "x": pH.tolist(),
+                "y": acid_fraction.tolist(),
+                "name": system["acid"],
+            },
+            {
+                "x": pH.tolist(),
+                "y": base_fraction.tolist(),
+                "name": system["base"],
+            },
+            {
+                "x": [pKa, pKa],
+                "y": [0, 1],
+                "name": f"pK<sub>a</sub> = {pKa:.1f}",
+                "line": {"color": "#111", "dash": "dash", "width": 2},
+            },
+        ],
+        "x_label": system["x_label"],
+        "warning": None,
+        "info": (
+            f"Henderson-Hasselbalch form: [CN<sup>-</sup>]/[HCN] = "
+            f"10<sup>pH - {pKa:.1f}</sup>. Total cyanide concentration scales the "
+            "absolute concentrations but not the fractions when pH is fixed."
+        ),
+    }
+
+
+def _sulfuric_fractions_from_h(system, h):
+    k_so4_h = 10.0 ** float(system["log_k_so4_h"])
+    k_hso4_h = 10.0 ** float(system["log_k_hso4_h"])
+    sulfate = 1.0
+    bisulfate = k_so4_h * h
+    molecular = k_so4_h * k_hso4_h * h * h
+    denom = sulfate + bisulfate + molecular
+    return molecular / denom, bisulfate / denom, sulfate / denom
+
+
+def _sulfuric_charge_residual(system, total_acid, log_h):
+    h = 10.0 ** log_h
+    oh = 1e-14 / h
+    alpha_h2so4, alpha_hso4, alpha_so4 = _sulfuric_fractions_from_h(system, h)
+    negative_charge = total_acid * (alpha_hso4 + 2.0 * alpha_so4)
+    return h - oh - negative_charge
+
+
+def _solve_sulfuric_h(system, total_acid):
+    grid = np.linspace(-14.0, 1.0, 700)
+    values = [_sulfuric_charge_residual(system, total_acid, x) for x in grid]
+    brackets = []
+    for i in range(len(grid) - 1):
+        if values[i] == 0:
+            return 10.0 ** grid[i]
+        if values[i] * values[i + 1] < 0:
+            brackets.append((grid[i], grid[i + 1]))
+
+    if not brackets:
+        return None
+
+    lo, hi = max(brackets, key=lambda b: b[0])
+    flo = _sulfuric_charge_residual(system, total_acid, lo)
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        fmid = _sulfuric_charge_residual(system, total_acid, mid)
+        if flo * fmid <= 0:
+            hi = mid
+        else:
+            lo = mid
+            flo = fmid
+    return 10.0 ** (0.5 * (lo + hi))
+
+
+def _sulfuric_total_acid_at_ph(system, ph):
+    h = 10.0 ** (-ph)
+    oh = 1e-14 / h
+    _, alpha_hso4, alpha_so4 = _sulfuric_fractions_from_h(system, h)
+    charge_per_total = alpha_hso4 + 2.0 * alpha_so4
+    if charge_per_total <= 0:
+        return None
+    return (h - oh) / charge_per_total
+
+
+def _sulfuric_acid_speciation(system, balance_view="hydrogen"):
+    log_c_lo, log_c_hi = system["x_range"]
+    total_acid = 10.0 ** np.linspace(log_c_lo, log_c_hi, 400)
+    fractions = []
+    ph_values = []
+    free_h_fraction = []
+    for c_total in total_acid:
+        h = _solve_sulfuric_h(system, c_total)
+        if h is None:
+            fractions.append((np.nan, np.nan, np.nan))
+            ph_values.append(np.nan)
+            free_h_fraction.append(np.nan)
+            continue
+        fractions.append(_sulfuric_fractions_from_h(system, h))
+        ph_values.append(-np.log10(h))
+        free_h_fraction.append(h / (2.0 * c_total))
+    fractions = np.array(fractions)
+    ph_values = np.array(ph_values)
+    free_h_fraction = np.array(free_h_fraction)
+
+    if balance_view not in {"hydrogen", "sulfate"}:
+        balance_view = "hydrogen"
+
+    if balance_view == "sulfate":
+        plotted_traces = [
+            {
+                "x": total_acid.tolist(),
+                "y": fractions[:, 0].tolist(),
+                "name": "H<sub>2</sub>SO<sub>4</sub>(aq)",
+            },
+            {
+                "x": total_acid.tolist(),
+                "y": fractions[:, 1].tolist(),
+                "name": "HSO<sub>4</sub><sup>-</sup>",
+            },
+            {
+                "x": total_acid.tolist(),
+                "y": fractions[:, 2].tolist(),
+                "name": "SO<sub>4</sub><sup>2-</sup>",
+            },
+        ]
+        y_label = "Fraction of total analytical H<sub>2</sub>SO<sub>4</sub>"
+        balance_note = (
+            "Sulfate balance view: [H<sub>2</sub>SO<sub>4</sub>]/C, "
+            "[HSO<sub>4</sub><sup>-</sup>]/C, and [SO<sub>4</sub><sup>2-</sup>]/C "
+            "sum to one."
+        )
+    else:
+        h2so4_bound_h = fractions[:, 0]
+        hso4_bound_h = 0.5 * fractions[:, 1]
+        plotted_traces = [
+            {
+                "x": total_acid.tolist(),
+                "y": h2so4_bound_h.tolist(),
+                "name": "H bound in H<sub>2</sub>SO<sub>4</sub>(aq)",
+            },
+            {
+                "x": total_acid.tolist(),
+                "y": hso4_bound_h.tolist(),
+                "name": "H bound in HSO<sub>4</sub><sup>-</sup>",
+            },
+            {
+                "x": total_acid.tolist(),
+                "y": free_h_fraction.tolist(),
+                "name": "free H<sup>+</sup>",
+            },
+        ]
+        y_label = system["y_label"]
+        balance_note = (
+            "Hydrogen inventory view: H in H<sub>2</sub>SO<sub>4</sub> contributes "
+            "2[H<sub>2</sub>SO<sub>4</sub>]/2C, H in HSO<sub>4</sub><sup>-</sup> "
+            "contributes [HSO<sub>4</sub><sup>-</sup>]/2C, and free acid contributes "
+            "[H<sup>+</sup>]/2C."
+        )
+
+    plotted_traces.append({
+        "x": total_acid.tolist(),
+        "y": ph_values.tolist(),
+        "name": "pH",
+        "line": {"color": "#111", "dash": "dash", "width": 2},
+        "yaxis": "y2",
+    })
+
+    pH_markers = []
+    for target_c in [1e-4, 1e-3, 1.0]:
+        index = int(np.argmin(np.abs(total_acid - target_c)))
+        pH_markers.append(f"pH({target_c:.0e} M) = {ph_values[index]:.2f}")
+    bisulfate_sulfate_ph = float(system["log_k_so4_h"])
+    bisulfate_sulfate_c = _sulfuric_total_acid_at_ph(system, bisulfate_sulfate_ph)
+    if bisulfate_sulfate_c is not None and total_acid.min() <= bisulfate_sulfate_c <= total_acid.max():
+        plotted_traces.append({
+            "x": [bisulfate_sulfate_c, bisulfate_sulfate_c],
+            "y": [1e-4, 1.0],
+            "name": (
+                f"pH = {bisulfate_sulfate_ph:.2f}: "
+                "[HSO<sub>4</sub><sup>-</sup>] = [SO<sub>4</sub><sup>2-</sup>]"
+            ),
+            "line": {"color": "#666", "dash": "dot", "width": 2},
+        })
+
+    return {
+        "traces": plotted_traces,
+        "x_label": system["x_label"],
+        "y_label": y_label,
+        "y2_label": "pH",
+        "y2_range": [-0.2, 4.0],
+        "x_log": True,
+        "x_range": system["x_range"],
+        "y_log": True,
+        "y_range": [-4, 0],
+        "warning": (
+            "Ideal activities are assumed. Concentrated sulfuric acid is far outside the "
+            "range where concentration-based equilibrium constants are quantitatively reliable."
+        ),
+        "info": (
+            "The Sill&eacute;n and Martell constants are association constants. Written as acid dissociations, "
+            "H<sub>2</sub>SO<sub>4</sub>(aq) &hArr; HSO<sub>4</sub><sup>-</sup> + "
+            "H<sup>+</sup> has log K &asymp; 3, and HSO<sub>4</sub><sup>-</sup> &hArr; "
+            "SO<sub>4</sub><sup>2-</sup> + H<sup>+</sup> has pK<sub>a</sub> = 1.98. "
+            f"{balance_note} "
+            f"The dotted vertical reference marks pH = {bisulfate_sulfate_ph:.2f}, where "
+            "[HSO<sub>4</sub><sup>-</sup>] = [SO<sub>4</sub><sup>2-</sup>]. "
+            + "; ".join(pH_markers)
+            + "."
+        ),
+    }
+
+
 def _ml_log_speciation(system, total_metal):
     """Standard alpha_n calculation, fraction vs. log[L]."""
     x_lo, x_hi = system["x_range"]
@@ -1000,6 +1328,451 @@ def _ml_total_ligand_speciation(system, total_metal):
         "x_label": "log total [Cl<sup>-</sup>] (M)",
         "warning": None,
         "info": info,
+    }
+
+
+def _pb_cl_solubility(system, total_metal):
+    """Pb-Cl distribution with a PbCl2(s) saturation cap."""
+    log_c_lo, log_c_hi = system["x_range"]
+    free_cl_values = 10.0 ** np.linspace(log_c_lo, log_c_hi, 400)
+
+    species = system["species"]
+    betas = np.array([10.0 ** s["log_beta"] for s in species])
+    ns = np.array([s["n"] for s in species], dtype=float)
+    ksp = float(system["ksp_pbcl2"])
+
+    species_values = []
+    solid_values = []
+    dissolved_values = []
+    for free_cl in free_cl_values:
+        factors = betas * (free_cl ** ns)
+        denominator = factors.sum()
+        pb2_all_dissolved = total_metal / denominator
+        pb2_sat = ksp / (free_cl ** 2)
+
+        if pb2_all_dissolved <= pb2_sat:
+            aqueous = pb2_all_dissolved * factors
+            solid_pb = 0.0
+        else:
+            aqueous = pb2_sat * factors
+            solid_pb = max(total_metal - float(aqueous.sum()), 0.0)
+
+        dissolved_values.append(float(aqueous.sum()))
+        solid_values.append(solid_pb)
+        species_values.append(aqueous.tolist())
+
+    solid_values = np.array(solid_values)
+    dissolved_values = np.array(dissolved_values)
+    species_matrix = np.array(species_values)
+    fraction_matrix = species_matrix / total_metal
+    solid_fraction = solid_values / total_metal
+    customdata = np.column_stack([
+        free_cl_values,
+        np.full_like(free_cl_values, total_metal),
+        dissolved_values,
+        solid_values,
+        species_matrix,
+    ]).tolist()
+    hovertemplate = (
+        "Free [Cl<sup>-</sup>] = %{x:.3e} M<br>"
+        "Fraction of total Pb = %{y:.3f}<br>"
+        "Total Pb = %{customdata[1]:.3e} M<br>"
+        "Total dissolved Pb = %{customdata[2]:.3e} M<br>"
+        "PbCl<sub>2</sub>(s), as Pb = %{customdata[3]:.3e} M<br>"
+        "[Pb<sup>2+</sup>] = %{customdata[4]:.3e} M<br>"
+        "[PbCl<sup>+</sup>] = %{customdata[5]:.3e} M<br>"
+        "[PbCl<sub>2</sub>(aq)] = %{customdata[6]:.3e} M<br>"
+        "[PbCl<sub>3</sub><sup>-</sup>] = %{customdata[7]:.3e} M<br>"
+        "[PbCl<sub>4</sub><sup>2-</sup>] = %{customdata[8]:.3e} M"
+        "<extra>%{fullData.name}</extra>"
+    )
+
+    traces = []
+    for i, s in enumerate(species):
+        traces.append({
+            "x": free_cl_values.tolist(),
+            "y": fraction_matrix[:, i].tolist(),
+            "name": s["name"],
+            "customdata": customdata,
+            "hovertemplate": hovertemplate,
+        })
+    traces.append({
+        "x": free_cl_values.tolist(),
+        "y": solid_fraction.tolist(),
+        "name": "PbCl<sub>2</sub>(s)",
+        "line": {"color": "#111", "width": 3, "dash": "dash"},
+        "customdata": customdata,
+        "hovertemplate": hovertemplate,
+    })
+
+    return {
+        "traces": traces,
+        "x_label": system["x_label"],
+        "y_label": system["y_label"],
+        "x_log": True,
+        "x_range": system["x_range"],
+        "hovermode": "x unified",
+        "warning": (
+            "Ideal activities are assumed. The x-axis is imposed free chloride. Total chloride "
+            "is not solved in this view."
+        ),
+        "info": (
+            "For each free chloride value, the all-dissolved Pb distribution is calculated first. "
+            "If [Pb<sup>2+</sup>][Cl<sup>-</sup>]<sup>2</sup> exceeds K<sub>sp</sub>, "
+            "[Pb<sup>2+</sup>] is capped at K<sub>sp</sub>/[Cl<sup>-</sup>]<sup>2</sup>, "
+            "aqueous complexes are recalculated, and the remaining Pb is assigned to "
+            "PbCl<sub>2</sub>(s)."
+        ),
+    }
+
+
+MEISSNER_IONS = {
+    "H": {"label": "H<sup>+</sup>", "charge": 1},
+    "Na": {"label": "Na<sup>+</sup>", "charge": 1},
+    "K": {"label": "K<sup>+</sup>", "charge": 1},
+    "NH4": {"label": "NH<sub>4</sub><sup>+</sup>", "charge": 1},
+    "Mg": {"label": "Mg<sup>2+</sup>", "charge": 2},
+    "Ni": {"label": "Ni<sup>2+</sup>", "charge": 2},
+    "Ca": {"label": "Ca<sup>2+</sup>", "charge": 2},
+    "Cu": {"label": "Cu<sup>2+</sup>", "charge": 2},
+    "Al": {"label": "Al<sup>3+</sup>", "charge": 3},
+    "Pb": {"label": "Pb<sup>2+</sup>", "charge": 2},
+    "Cl": {"label": "Cl<sup>-</sup>", "charge": -1},
+    "NO3": {"label": "NO<sub>3</sub><sup>-</sup>", "charge": -1},
+    "OH": {"label": "OH<sup>-</sup>", "charge": -1},
+    "SO4": {"label": "SO<sub>4</sub><sup>2-</sup>", "charge": -2},
+    "CO3": {"label": "CO<sub>3</sub><sup>2-</sup>", "charge": -2},
+    "HCO3": {"label": "HCO<sub>3</sub><sup>-</sup>", "charge": -1},
+    "H2PO4": {"label": "H<sub>2</sub>PO<sub>4</sub><sup>-</sup>", "charge": -1},
+}
+
+MEISSNER_ELECTROLYTES = {
+    "NaCl": {"label": "NaCl", "cation": "Na", "anion": "Cl", "nu_c": 1, "nu_a": 1, "q25": 2.23},
+    "KCl": {"label": "KCl", "cation": "K", "anion": "Cl", "nu_c": 1, "nu_a": 1, "q25": 0.91},
+    "MgCl2": {"label": "MgCl<sub>2</sub>", "cation": "Mg", "anion": "Cl", "nu_c": 1, "nu_a": 2, "q25": 2.90},
+    "NiCl2": {"label": "NiCl<sub>2</sub>", "cation": "Ni", "anion": "Cl", "nu_c": 1, "nu_a": 2, "q25": 2.328992320406308},
+    "HCl": {"label": "HCl", "cation": "H", "anion": "Cl", "nu_c": 1, "nu_a": 1, "q25": 6.69},
+    "Na2SO4": {"label": "Na<sub>2</sub>SO<sub>4</sub>", "cation": "Na", "anion": "SO4", "nu_c": 2, "nu_a": 1, "q25": -1.94},
+    "K2SO4": {"label": "K<sub>2</sub>SO<sub>4</sub>", "cation": "K", "anion": "SO4", "nu_c": 2, "nu_a": 1, "q25": -0.25},
+    "MgSO4": {"label": "MgSO<sub>4</sub>", "cation": "Mg", "anion": "SO4", "nu_c": 1, "nu_a": 1, "q25": 0.15},
+    "Al2SO43": {"label": "Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub>", "cation": "Al", "anion": "SO4", "nu_c": 2, "nu_a": 3, "q25": 0.36},
+    "CuSO4": {"label": "CuSO<sub>4</sub>", "cation": "Cu", "anion": "SO4", "nu_c": 1, "nu_a": 1, "q25": 0.00},
+    "NaNO3": {"label": "NaNO<sub>3</sub>", "cation": "Na", "anion": "NO3", "nu_c": 1, "nu_a": 1, "q25": -0.39},
+    "KNO3": {"label": "KNO<sub>3</sub>", "cation": "K", "anion": "NO3", "nu_c": 1, "nu_a": 1, "q25": -2.33},
+    "NH4NO3": {"label": "NH<sub>4</sub>NO<sub>3</sub>", "cation": "NH4", "anion": "NO3", "nu_c": 1, "nu_a": 1, "q25": -1.15},
+    "PbNO32": {"label": "Pb(NO<sub>3</sub>)<sub>2</sub>", "cation": "Pb", "anion": "NO3", "nu_c": 1, "nu_a": 2, "q25": -1.00},
+    "NaOH": {"label": "NaOH", "cation": "Na", "anion": "OH", "nu_c": 1, "nu_a": 1, "q25": 3.00},
+    "Na2CO3": {"label": "Na<sub>2</sub>CO<sub>3</sub>", "cation": "Na", "anion": "CO3", "nu_c": 2, "nu_a": 1, "q25": 0.20},
+    "NaHCO3": {"label": "NaHCO<sub>3</sub>", "cation": "Na", "anion": "HCO3", "nu_c": 1, "nu_a": 1, "q25": 0.63},
+    "KH2PO4": {"label": "KH<sub>2</sub>PO<sub>4</sub>", "cation": "K", "anion": "H2PO4", "nu_c": 1, "nu_a": 1, "q25": -2.50},
+}
+
+MEISSNER_Q25 = {
+    (v["cation"], v["anion"]): v["q25"]
+    for v in MEISSNER_ELECTROLYTES.values()
+}
+MEISSNER_Q25.update({
+    ("Ca", "SO4"): 0.50,
+    ("Ca", "Cl"): 2.40,
+})
+
+
+def _meissner_q_at_temp(q25, temp_c, zprod):
+    """Equation 5 temperature shift for q."""
+    return q25 * (1.0 - 0.0027 * (temp_c - 25.0) / zprod)
+
+
+def _meissner_gamma_reduced(ionic_strength, q_value):
+    """Meissner equation 4 reduced activity coefficient."""
+    if ionic_strength <= 0:
+        return 1.0
+    sqrt_i = np.sqrt(ionic_strength)
+    b_value = 0.75 - 0.065 * q_value
+    c_value = 1.0 + 0.055 * q_value * np.exp(-0.023 * ionic_strength ** 3)
+    log_gamma_star = -0.5107 * sqrt_i / (1.0 + c_value * sqrt_i)
+    gamma_star = 10.0 ** log_gamma_star
+    return (1.0 + b_value * (1.0 + 0.1 * ionic_strength) ** q_value - b_value) * gamma_star
+
+
+def _meissner_pure_water_activity(ionic_strength, q_value, zprod):
+    """Numerical form of the paper's Gibbs-Duhem water-activity integral."""
+    if ionic_strength <= 0:
+        return 1.0
+    xs = np.linspace(0.0, ionic_strength, 600)
+    gammas = np.array([_meissner_gamma_reduced(float(x), q_value) for x in xs])
+    ln_gammas = np.log(np.clip(gammas, 1e-30, None))
+    integral_ln = np.trapz(ln_gammas, xs)
+    integral = ionic_strength * ln_gammas[-1] - integral_ln
+    ln_aw = -(2.0 / zprod) * (ionic_strength + integral) / 55.5
+    return float(np.exp(ln_aw))
+
+
+def _meissner_table(selected, temp_c=25.0):
+    active = [
+        item for item in selected
+        if item["salt"] in MEISSNER_ELECTROLYTES and item["molality"] > 0
+    ]
+    if not active:
+        active = [{"salt": "NaCl", "molality": 1.0}]
+
+    ion_molalities = {}
+    salt_rows = []
+    warnings = []
+    for item in active[:3]:
+        salt = MEISSNER_ELECTROLYTES[item["salt"]]
+        molality = float(item["molality"])
+        cation = salt["cation"]
+        anion = salt["anion"]
+        ion_molalities[cation] = ion_molalities.get(cation, 0.0) + salt["nu_c"] * molality
+        ion_molalities[anion] = ion_molalities.get(anion, 0.0) + salt["nu_a"] * molality
+        salt_rows.append({**salt, "id": item["salt"], "molality": molality})
+
+    ion_strengths = {}
+    for ion, molality in ion_molalities.items():
+        if ion not in MEISSNER_IONS:
+            warnings.append(f"No ion metadata is embedded for {ion}; omitted from ionic strength.")
+            continue
+        charge = abs(MEISSNER_IONS[ion]["charge"])
+        ion_strengths[ion] = 0.5 * molality * charge ** 2
+    total_i = sum(ion_strengths.values())
+
+    temp_c = min(max(float(temp_c), 25.0), 120.0)
+
+    def q_pair(cation, anion):
+        q25 = MEISSNER_Q25.get((cation, anion))
+        if q25 is None:
+            return None
+        zprod = abs(MEISSNER_IONS[cation]["charge"] * MEISSNER_IONS[anion]["charge"])
+        return _meissner_q_at_temp(q25, temp_c, zprod)
+
+    rows = []
+
+    def compute_rows(rows_to_compute):
+        local_ion_molalities = {}
+        for salt_row in rows_to_compute:
+            local_ion_molalities[salt_row["cation"]] = (
+                local_ion_molalities.get(salt_row["cation"], 0.0)
+                + salt_row["nu_c"] * salt_row["molality"]
+            )
+            local_ion_molalities[salt_row["anion"]] = (
+                local_ion_molalities.get(salt_row["anion"], 0.0)
+                + salt_row["nu_a"] * salt_row["molality"]
+            )
+        local_ion_strengths = {}
+        for ion, molality in local_ion_molalities.items():
+            charge = abs(MEISSNER_IONS[ion]["charge"])
+            local_ion_strengths[ion] = 0.5 * molality * charge ** 2
+        local_total_i = sum(local_ion_strengths.values())
+        local_cations = sorted({salt_row["cation"] for salt_row in rows_to_compute})
+        local_anions = sorted({salt_row["anion"] for salt_row in rows_to_compute})
+
+        def v_pair(cation, anion):
+            z_cation = abs(MEISSNER_IONS[cation]["charge"])
+            z_anion = abs(MEISSNER_IONS[anion]["charge"])
+            return 0.5 * (z_cation + z_anion) ** 2 / (z_cation * z_anion)
+
+        def local_log_gamma_mix(cation, anion):
+            if local_total_i <= 0:
+                return 0.0, []
+            missing = []
+            z_cation = abs(MEISSNER_IONS[cation]["charge"])
+            z_anion = abs(MEISSNER_IONS[anion]["charge"])
+            denominator = (z_cation + z_anion) * local_total_i
+            log_gamma_sum = 0.0
+
+            for other_cation in local_cations:
+                q = q_pair(other_cation, anion)
+                if q is None:
+                    missing.append(f"{other_cation}-{anion}")
+                else:
+                    gamma_o = _meissner_gamma_reduced(local_total_i, q)
+                    log_gamma_sum += (
+                        z_anion
+                        * local_ion_strengths.get(other_cation, 0.0)
+                        * v_pair(other_cation, anion)
+                        * np.log10(gamma_o)
+                    )
+            for other_anion in local_anions:
+                q = q_pair(cation, other_anion)
+                if q is None:
+                    missing.append(f"{cation}-{other_anion}")
+                else:
+                    gamma_o = _meissner_gamma_reduced(local_total_i, q)
+                    log_gamma_sum += (
+                        z_cation
+                        * local_ion_strengths.get(other_anion, 0.0)
+                        * v_pair(cation, other_anion)
+                        * np.log10(gamma_o)
+                    )
+            if missing:
+                return None, missing
+            return log_gamma_sum / denominator, []
+
+        def local_water_activity():
+            if local_total_i <= 0:
+                return 1.0, []
+            missing = []
+            sum_cation_i = sum(local_ion_strengths.get(cation, 0.0) for cation in local_cations)
+            sum_anion_i = sum(local_ion_strengths.get(anion, 0.0) for anion in local_anions)
+            if sum_cation_i <= 0 or sum_anion_i <= 0:
+                return 1.0, []
+
+            log_aw_sum = 0.0
+            r_sum = 0.0
+            for cation in local_cations:
+                z_cation = abs(MEISSNER_IONS[cation]["charge"])
+                i_cation = local_ion_strengths.get(cation, 0.0)
+                for anion in local_anions:
+                    z_anion = abs(MEISSNER_IONS[anion]["charge"])
+                    i_anion = local_ion_strengths.get(anion, 0.0)
+                    q = q_pair(cation, anion)
+                    if q is None:
+                        missing.append(f"{cation}-{anion}")
+                        continue
+                    v_ij = v_pair(cation, anion)
+                    w_ij = 2.0 * v_ij * i_cation * i_anion / (local_total_i ** 2)
+                    zprod = z_cation * z_anion
+                    water_a_hyp = _meissner_pure_water_activity(local_total_i, q, zprod)
+                    log_aw_sum += w_ij * np.log10(max(water_a_hyp, 1e-30))
+                    r_sum += w_ij * i_cation * i_anion / zprod
+
+            r_value = 0.0156 * (
+                local_total_i * r_sum / (sum_cation_i * sum_anion_i)
+                - sum(
+                    local_ion_strengths.get(cation, 0.0)
+                    / abs(MEISSNER_IONS[cation]["charge"]) ** 2
+                    for cation in local_cations
+                )
+                - sum(
+                    local_ion_strengths.get(anion, 0.0)
+                    / abs(MEISSNER_IONS[anion]["charge"]) ** 2
+                    for anion in local_anions
+                )
+            )
+            return 10.0 ** (log_aw_sum + r_value), missing
+
+        computed = []
+        for salt_row in rows_to_compute:
+            cation = salt_row["cation"]
+            anion = salt_row["anion"]
+            zprod = abs(MEISSNER_IONS[cation]["charge"] * MEISSNER_IONS[anion]["charge"])
+            log_gamma_reduced, missing = local_log_gamma_mix(cation, anion)
+            if missing:
+                computed.append({
+                    "salt": salt_row["label"],
+                    "molality": salt_row["molality"],
+                    "ionic_strength": local_total_i,
+                    "method": "missing q",
+                    "gamma_reduced": None,
+                    "gamma_mean": None,
+                    "mean_salt_activity": None,
+                    "salt_activity": None,
+                    "status": "missing q",
+                    "missing": missing,
+                })
+                continue
+
+            gamma_reduced = 10.0 ** log_gamma_reduced
+            gamma_mean = gamma_reduced ** zprod
+            cation_m = local_ion_molalities.get(cation, 0.0)
+            anion_m = local_ion_molalities.get(anion, 0.0)
+            nu_total = salt_row["nu_c"] + salt_row["nu_a"]
+            stoich_molality_product = (
+                (cation_m ** salt_row["nu_c"])
+                * (anion_m ** salt_row["nu_a"])
+            )
+            mean_salt_activity = (stoich_molality_product ** (1.0 / nu_total)) * gamma_mean
+            salt_activity_without_water = stoich_molality_product * (gamma_mean ** nu_total)
+            computed.append({
+                "salt": salt_row["label"],
+                "molality": salt_row["molality"],
+                "ionic_strength": local_total_i,
+                "method": "log Γ",
+                "gamma_reduced": gamma_reduced,
+                "gamma_mean": gamma_mean,
+                "mean_salt_activity": mean_salt_activity,
+                "salt_activity": salt_activity_without_water,
+                "status": "ok",
+                "missing": [],
+            })
+        local_water_activity, water_missing = local_water_activity()
+        for missing_pair in water_missing:
+            for row in computed:
+                if row["status"] == "ok":
+                    row.setdefault("water_missing", []).append(missing_pair)
+        return computed, local_water_activity, local_total_i
+
+    computed_rows, water_activity, total_i = compute_rows(salt_rows)
+    for row in computed_rows:
+        if row.get("missing"):
+            warnings.append(
+                f"{row['salt']}: missing q constants for cross-pair(s) "
+                + ", ".join(sorted(set(row["missing"])))
+                + ". Results for this row are omitted."
+            )
+        rows.append({k: v for k, v in row.items() if k not in {"missing"}})
+
+    def salt_row(salt_id, molality):
+        return {**MEISSNER_ELECTROLYTES[salt_id], "id": salt_id, "molality": molality}
+
+    calibration_rows = []
+    calibration_cases = [
+        ("1.5 m NiCl<sub>2</sub>", [salt_row("NiCl2", 1.5)], {
+            "NiCl<sub>2</sub>": {"gamma_mean": 0.684, "mean_salt_activity": 1.63},
+        }),
+        ("6.0 m HCl", [salt_row("HCl", 6.0)], {
+            "HCl": {"gamma_mean": 3.475, "mean_salt_activity": 20.85},
+        }),
+        ("1.5 m NiCl<sub>2</sub> + 6.0 m HCl", [salt_row("NiCl2", 1.5), salt_row("HCl", 6.0)], {
+            "NiCl<sub>2</sub>": {"gamma_mean": 5.501, "mean_salt_activity": 27.25},
+            "HCl": {"gamma_mean": 8.150, "mean_salt_activity": 59.89},
+        }),
+    ]
+    for case_name, case_rows, expected in calibration_cases:
+        predicted_rows, _, _ = compute_rows(case_rows)
+        for predicted in predicted_rows:
+            ref = expected.get(predicted["salt"])
+            if not ref or predicted["status"] != "ok":
+                continue
+            calibration_rows.append({
+                "case": case_name,
+                "salt": predicted["salt"],
+                "gamma_pred": predicted["gamma_mean"],
+                "gamma_ref": ref["gamma_mean"],
+                "gamma_error_pct": 100.0 * (predicted["gamma_mean"] / ref["gamma_mean"] - 1.0),
+                "mean_activity_pred": predicted["mean_salt_activity"],
+                "mean_activity_ref": ref["mean_salt_activity"],
+                "mean_activity_error_pct": 100.0 * (predicted["mean_salt_activity"] / ref["mean_salt_activity"] - 1.0),
+            })
+
+    ion_rows = []
+    for ion, molality in sorted(ion_molalities.items()):
+        meta = MEISSNER_IONS.get(ion, {"label": ion, "charge": 0})
+        ion_rows.append({
+            "ion": meta["label"],
+            "molality": molality,
+            "charge": meta["charge"],
+            "ionic_strength": ion_strengths.get(ion, 0.0),
+        })
+
+    return {
+        "plot_type": "meissner_table",
+        "water_activity": water_activity,
+        "total_ionic_strength": total_i,
+        "temp_c": temp_c,
+        "rows": rows,
+        "ion_rows": ion_rows,
+        "calibration_rows": calibration_rows,
+        "warning": " ".join(warnings) if warnings else None,
+        "info": (
+            f"Inputs are interpreted as molalities. Meissner q values are corrected to {temp_c:.0f} &deg;C. "
+            "For each selected salt, pure cross-pair &Gamma;<sup>o</sup> values are calculated "
+            "at the total ionic strength, then combined with the Meissner weighted "
+            "log &Gamma; mixed-electrolyte equation. &gamma;<sub>&plusmn;</sub> = "
+            "&Gamma;<sup>|z<sub>+</sub>z<sub>-</sub>|</sup>. Mean salt activity uses "
+            "a<sub>&plusmn;</sub> = (m<sub>+</sub><sup>&nu;+</sup>m<sub>-</sub><sup>&nu;-</sup>)"
+            "<sup>1/&nu;</sup>&gamma;<sub>&plusmn;</sub>."
+        ),
     }
 
 
@@ -1627,9 +2400,14 @@ def index():
             "default_temp_k": v.get("default_temp_k"),
             "supported_temp_k": v.get("supported_temp_k"),
             "default_total_nh3": v.get("default_total_nh3"),
+            "default_temp_c": v.get("default_temp_c"),
             "supports_total_ligand_axis": v.get("supports_total_ligand_axis", False),
             "hide_total_metal_control": v.get("hide_total_metal_control", False),
             "total_metal_log_max": v.get("total_metal_log_max", 0),
+            "meissner_electrolytes": [
+                {"id": key, "label": value["label"], "q25": value["q25"]}
+                for key, value in MEISSNER_ELECTROLYTES.items()
+            ] if v.get("kind") == "meissner" else [],
             "metal": v["metal"],
             "constants": [
                 {"label": s["name"], **{kk: vv for kk, vv in s.items() if kk != "name"}}
@@ -1654,12 +2432,28 @@ def speciation(system_id):
     kind = system["kind"]
     if kind == "metal_hydrolysis":
         result = _metal_hydrolysis_speciation(system, total_metal)
+    elif kind == "acid_base":
+        result = _acid_base_speciation(system)
+    elif kind == "sulfuric_acid":
+        balance_view = request.args.get("balance", "hydrogen")
+        result = _sulfuric_acid_speciation(system, balance_view)
     elif kind == "ml_log":
         ligand_axis = request.args.get("ligand_axis", "free")
         if ligand_axis == "total" and system.get("supports_total_ligand_axis"):
             result = _ml_total_ligand_speciation(system, total_metal)
         else:
             result = _ml_log_speciation(system, total_metal)
+    elif kind == "pb_cl_solubility":
+        result = _pb_cl_solubility(system, total_metal)
+    elif kind == "meissner":
+        selected = []
+        for idx in range(1, 4):
+            salt = request.args.get(f"salt{idx}", "")
+            molality = float(request.args.get(f"molality{idx}", "0") or 0)
+            if salt and molality > 0:
+                selected.append({"salt": salt, "molality": molality})
+        temp_c = float(request.args.get("temp_c", system.get("default_temp_c", 25)))
+        result = _meissner_table(selected, temp_c)
     elif kind == "fe_cl_thermo":
         temp_k = int(float(request.args.get("temp_k", system.get("default_temp_k", 298))))
         result = _fe_cl_thermo_speciation(system, total_metal, temp_k)

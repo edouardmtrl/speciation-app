@@ -9,14 +9,18 @@ hydrometallurgy.
 - **Ni(II) hydrolysis** — dilute Ni²⁺ / NiOH⁺ / Ni(OH)₂ speciation vs. pH with Ni(OH)₂(s) saturation
 - **Fe(III) hydrolysis** — strong Fe³⁺ hydrolysis with Fe(OH)₃(s) saturation and calculated solution pH
 - **First hydrolysis pH comparison** — Martell-Smith first-hydrolysis pH table and √(CK₁) estimate at C = 10⁻⁶ and 10⁻³ M
-- **Cd(II)–Cl** — fraction vs. log[Cl⁻] (Problem Set 1 Q2)
+- **Cyanide acid-base speciation** — HCN/CN⁻ fraction vs. pH with pKₐ = 9.2
+- **Sulfuric acid speciation** — original acid-proton distribution vs. total analytical acid concentration
+- **Cd(II)–Cl** — fraction vs. log[Cl⁻]
 - **Pb(II)–Cl** — fraction vs. free or total log[Cl⁻] using the example-slide beta values
-- **Cu(II)–NH₃ / Cu(OH)₂(s)** — fraction vs. [NH₃] with solid competition (Problem Set 1 Q3)
+- **Pb(II)–Cl solubility** — Pb-Cl species and PbCl₂(s) inventory vs. free chloride at fixed total Pb
+- **Meissner mixed-electrolyte activities** — water activity, mean activity coefficients, and salt activities for up to three strong electrolytes
+- **Cu(II)–NH₃ / Cu(OH)₂(s)** — fraction vs. [NH₃] with solid competition
 - **Ni(II)–NH₃–H₂O / Ni(OH)₂(s)** — fraction vs. pH using Ni workbook beta values
-- **Au(III)–Cl–OH** — fraction vs. pH at fixed free [Cl⁻] (Problem Set 2 Q1)
+- **Au(III)–Cl–OH** — fraction vs. pH at fixed free [Cl⁻]
 - **Fe(III)–Cl** — fraction vs. log[Cl⁻] with beta values calculated from ΔG°(T)
 - **Fe(III)–Cl–H₂O / hematite** — log dissolved Fe vs. pH and log[Cl⁻]
-- **Pt(IV) chloride solubility window** — log dissolved Pt vs. pH and log[Cl⁻] (Problem Set 3 Q2)
+- **Pt(IV) chloride solubility window** — log dissolved Pt vs. pH and log[Cl⁻]
 - **NBS Thermo Data** — source thermodynamic rows and calculated Fe-Cl beta table
 
 Total metal concentration is adjustable for speciation systems; for the Pt
@@ -43,7 +47,7 @@ python app.py
    - Start: `gunicorn app:app`
 4. First deploy on the free tier takes 2–5 minutes. The free tier spins
    down after 15 minutes of inactivity and takes ~30 seconds to wake up
-   on the next request — fine for a classroom tool.
+   on the next request.
 
 ## File layout
 
@@ -76,6 +80,12 @@ python app.py
 - The Pb-Cl model uses log β values from the Pb-Cl speciation slides.
   It can plot against free chloride directly or solve the chloride mass balance
   to plot against total chloride.
+- The Meissner tab uses the 25 °C q constants embedded from Meissner's paper
+  and examples. Inputs are treated as molalities; molarity-to-molality
+  conversion would require solution density. NiCl₂ is fitted to the supplied
+  1.5 molal calibration point, and the tab includes a NiCl₂/HCl calibration
+  check table. The temperature slider applies Meissner's empirical q correction
+  over 25–120 °C.
 - The Ni-NH₃-H₂O model calculates elevated-temperature beta values from the
   Ni workbook's ΔG° and Criss-Cobble average heat-capacity data, with
   NH₄⁺/NH₃ buffering, ammonia mass balance, and Ni(OH)₂(s) competition.

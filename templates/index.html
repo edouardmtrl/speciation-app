@@ -218,6 +218,13 @@ let currentFreeCl = SYSTEMS[currentSystem].default_cl || 1.0;
 let currentTempK = SYSTEMS[currentSystem].default_temp_k || 298;
 let currentTotalNh3 = SYSTEMS[currentSystem].default_total_nh3 || 1.0;
 let currentLigandAxis = "free";
+let currentSulfuricBalance = "hydrogen";
+let currentMeissnerTempC = 25;
+let currentMeissner = [
+  { salt: "NaCl", molality: 1 },
+  { salt: "KCl", molality: 0.1 },
+  { salt: "", molality: 0.0001 },
+];
 
 function buildControls() {
   const s = SYSTEMS[currentSystem];
@@ -228,6 +235,90 @@ function buildControls() {
   }
   if (s.kind === "hydrolysis_summary_table") {
     c.innerHTML = `<div class="val">First-hydrolysis pH comparison at fixed analytical metal concentrations.</div>`;
+    return;
+  }
+  if (s.kind === "acid_base") {
+    c.innerHTML = `<div class="val">Distribution depends on imposed pH and pK<sub>a</sub>; total cyanide only scales concentration.</div>`;
+    return;
+  }
+  if (s.kind === "sulfuric_acid") {
+    c.innerHTML = `
+      <label>Balance view</label>
+      <select id="sulfuricBalance">
+        <option value="hydrogen">Hydrogen inventory</option>
+        <option value="sulfate">Sulfate balance</option>
+      </select>
+      <div class="val">pH is solved from total analytical acid concentration and electroneutrality.</div>
+    `;
+    const balanceSelect = document.getElementById("sulfuricBalance");
+    balanceSelect.value = currentSulfuricBalance;
+    balanceSelect.onchange = () => {
+      currentSulfuricBalance = balanceSelect.value;
+      fetchPlot();
+    };
+    return;
+  }
+  if (s.kind === "meissner") {
+    const options = [`<option value="">none</option>`].concat(
+      s.meissner_electrolytes.map(e => `<option value="${e.id}">${e.label}</option>`)
+    ).join("");
+    c.innerHTML = `
+      <label>Temperature (&deg;C)</label>
+      <input type="range" id="meissnerTemp" min="25" max="120" step="1"
+             value="${currentMeissnerTempC.toFixed(0)}">
+      <div class="val" id="meissnerTempVal"></div>
+    ` + currentMeissner.map((entry, idx) => `
+      <label>Electrolyte ${idx + 1}</label>
+      <select id="meissnerSalt${idx}">${options}</select>
+      <input type="range" id="meissnerMolality${idx}" min="-4" max="1" step="0.1"
+             value="${Math.log10(entry.molality).toFixed(1)}">
+      <input type="number" id="meissnerMolalityExact${idx}" min="0" max="10" step="0.01"
+             value="${entry.molality}">
+      <div class="val" id="meissnerMolalityVal${idx}"></div>
+    `).join("") + `<div class="val">Concentrations are treated as molalities for the Meissner equations.</div>`;
+    const tempSlider = document.getElementById("meissnerTemp");
+    const tempVal = document.getElementById("meissnerTempVal");
+    const updateTemp = () => {
+      currentMeissnerTempC = parseFloat(tempSlider.value);
+      tempVal.innerHTML = `${currentMeissnerTempC.toFixed(0)} &deg;C`;
+    };
+    updateTemp();
+    tempSlider.oninput = () => {
+      updateTemp();
+      fetchPlot();
+    };
+    currentMeissner.forEach((entry, idx) => {
+      const saltSelect = document.getElementById(`meissnerSalt${idx}`);
+      const molalitySlider = document.getElementById(`meissnerMolality${idx}`);
+      const molalityExact = document.getElementById(`meissnerMolalityExact${idx}`);
+      const molalityVal = document.getElementById(`meissnerMolalityVal${idx}`);
+      saltSelect.value = entry.salt;
+      const updateVal = () => {
+        const m = Math.max(parseFloat(molalityExact.value) || 0, 0);
+        currentMeissner[idx].molality = m;
+        molalityVal.innerHTML = `${m.toExponential(3)} molal`;
+      };
+      updateVal();
+      saltSelect.onchange = () => {
+        currentMeissner[idx].salt = saltSelect.value;
+        fetchPlot();
+      };
+      molalitySlider.oninput = () => {
+        const v = parseFloat(molalitySlider.value);
+        const m = Math.pow(10, v);
+        molalityExact.value = m.toPrecision(4);
+        updateVal();
+        fetchPlot();
+      };
+      molalityExact.oninput = () => {
+        updateVal();
+        if (currentMeissner[idx].molality > 0) {
+          const logValue = Math.log10(currentMeissner[idx].molality);
+          molalitySlider.value = Math.min(1, Math.max(-4, logValue)).toFixed(1);
+        }
+        fetchPlot();
+      };
+    });
     return;
   }
   const metalLabel = s.kind === "pt_solubility"
@@ -377,17 +468,29 @@ async function fetchPlot() {
   if (SYSTEMS[currentSystem].supports_total_ligand_axis) {
     params.append("ligand_axis", currentLigandAxis);
   }
+  if (SYSTEMS[currentSystem].kind === "sulfuric_acid") {
+    params.append("balance", currentSulfuricBalance);
+  }
+  if (SYSTEMS[currentSystem].kind === "meissner") {
+    params.append("temp_c", currentMeissnerTempC);
+    currentMeissner.forEach((entry, idx) => {
+      params.append(`salt${idx + 1}`, entry.salt);
+      params.append(`molality${idx + 1}`, entry.molality);
+    });
+  }
   const r = await fetch(`/api/speciation/${currentSystem}?` + params.toString());
   const data = await r.json();
 
-  if (data.plot_type === "thermo_table" || data.plot_type === "hydrolysis_summary_table") {
+  if (data.plot_type === "thermo_table" || data.plot_type === "hydrolysis_summary_table" || data.plot_type === "meissner_table") {
     Plotly.purge("chart");
     const fmt = (v, key = "") => {
+      if (v === null || v === undefined) return "&mdash;";
       if (typeof v !== "number") return v;
       if (key.startsWith("sqrt_ck1_")) return v.toExponential(2);
       if (key.startsWith("ph_")) return v.toFixed(2);
       if (key === "pK1") return v.toFixed(1);
-      return v.toFixed(3);
+      if (Math.abs(v) >= 1000 || (Math.abs(v) > 0 && Math.abs(v) < 0.01)) return v.toExponential(3);
+      return v.toFixed(4);
     };
     let html = `<div class="thermo-wrap">`;
     if (data.plot_type === "thermo_table") {
@@ -425,6 +528,46 @@ async function fetchPlot() {
           <td class="num">${fmt(row.log_beta_2)}</td>
           <td class="num">${fmt(row.log_beta_3)}</td>
           <td class="num">${fmt(row.log_beta_4)}</td>
+        </tr>`;
+      });
+      html += `</tbody></table>`;
+    } else if (data.plot_type === "meissner_table") {
+      html += `
+        <table class="thermo">
+          <tbody>
+            <tr><th>Total ionic strength</th><td class="num">${fmt(data.total_ionic_strength)}</td></tr>
+            <tr><th>Temperature</th><td class="num">${fmt(data.temp_c)} &deg;C</td></tr>
+            <tr><th>Water activity</th><td class="num">${fmt(data.water_activity)}</td></tr>
+          </tbody>
+        </table>
+        <h2 style="margin-top:18px;">Electrolyte activities</h2>
+        <table class="thermo">
+          <thead><tr>
+            <th>Salt</th><th>Molality</th><th>Method</th>
+            <th>&Gamma;</th><th>&gamma;<sub>&plusmn;</sub></th><th>a<sub>&plusmn;</sub></th><th>Full salt activity</th><th>Status</th>
+          </tr></thead><tbody>`;
+      data.rows.forEach(row => {
+        html += `<tr>
+          <td>${row.salt}</td>
+          <td class="num">${fmt(row.molality)}</td>
+          <td>${row.method || ""}</td>
+          <td class="num">${fmt(row.gamma_reduced)}</td>
+          <td class="num">${fmt(row.gamma_mean)}</td>
+          <td class="num">${fmt(row.mean_salt_activity)}</td>
+          <td class="num">${fmt(row.salt_activity)}</td>
+          <td>${row.status}</td>
+        </tr>`;
+      });
+      html += `</tbody></table>
+        <h2 style="margin-top:18px;">Ion molalities</h2>
+        <table class="thermo">
+          <thead><tr><th>Ion</th><th>Molality</th><th>Charge</th><th>Ionic-strength contribution</th></tr></thead><tbody>`;
+      data.ion_rows.forEach(row => {
+        html += `<tr>
+          <td>${row.ion}</td>
+          <td class="num">${fmt(row.molality)}</td>
+          <td class="num">${fmt(row.charge)}</td>
+          <td class="num">${fmt(row.ionic_strength)}</td>
         </tr>`;
       });
       html += `</tbody></table>`;
@@ -494,7 +637,9 @@ async function fetchPlot() {
         type: "scatter",
         mode: "lines",
         line: t.line,
-        hovertemplate: `${t.name}<br>%{x:.3f}, %{y:.3f}<extra></extra>`,
+        yaxis: t.yaxis,
+        customdata: t.customdata,
+        hovertemplate: t.hovertemplate || `${t.name}<br>%{x:.3f}, %{y:.3f}<extra></extra>`,
       }));
 
   const layout = {
@@ -502,16 +647,28 @@ async function fetchPlot() {
     xaxis: {
       title: { text: data.x_label },
       type: data.x_log ? "log" : "linear",
+      range: data.x_log && data.x_range ? data.x_range : undefined,
     },
     yaxis: {
-      title: { text: data.plot_type === "heatmap" ? data.y_label : "Fraction of total metal" },
-      range: data.plot_type === "heatmap" ? undefined : [0, 1.05],
+      title: { text: data.plot_type === "heatmap" ? data.y_label : (data.y_label || "Fraction of total metal") },
+      type: data.y_log ? "log" : "linear",
+      range: data.y_log && data.y_range ? data.y_range : (data.plot_type === "heatmap" ? undefined : [0, 1.05]),
     },
-    margin: { l: 70, r: data.plot_type === "heatmap" ? 90 : 20, t: 50, b: 60 },
+    margin: { l: 70, r: (data.y2_label || data.plot_type === "heatmap") ? 90 : 20, t: 50, b: 60 },
     legend: { orientation: "h", y: -0.18 },
+    hovermode: data.hovermode,
     paper_bgcolor: "#fff",
     plot_bgcolor: "#fff",
   };
+  if (data.y2_label) {
+    layout.yaxis2 = {
+      title: { text: data.y2_label },
+      overlaying: "y",
+      side: "right",
+      range: data.y2_range,
+      zeroline: false,
+    };
+  }
 
   Plotly.react("chart", traces, layout, { responsive: true, displaylogo: false });
 
@@ -535,6 +692,13 @@ function selectSystem(sid) {
   currentTempK = SYSTEMS[sid].default_temp_k || 298;
   currentTotalNh3 = SYSTEMS[sid].default_total_nh3 || 1.0;
   currentLigandAxis = "free";
+  currentSulfuricBalance = "hydrogen";
+  currentMeissnerTempC = SYSTEMS[sid].default_temp_c || 25;
+  currentMeissner = [
+    { salt: "NaCl", molality: 1 },
+    { salt: "KCl", molality: 0.1 },
+    { salt: "", molality: 0.0001 },
+  ];
   document.querySelectorAll("#systemList li").forEach(li => {
     li.classList.toggle("active", li.dataset.system === sid);
   });

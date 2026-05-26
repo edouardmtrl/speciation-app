@@ -368,3 +368,165 @@ Pt(OH)4(s), Cl-, [PtCl6]2-, H2O
 ```
 
 with the same standard-state convention as the rest of the model.
+
+## Pb(II)-Cl PbCl2(s) Solubility
+
+The Pb(II)-Cl solubility tab calculates the Pb-Cl inventory as a function of
+imposed free chloride at a selected total analytical Pb concentration. The solid
+equilibrium is:
+
+```text
+PbCl2(s) = Pb2+ + 2Cl-
+Ksp = [Pb2+][Cl-]^2
+```
+
+using:
+
+```text
+Ksp = 1.5e-5
+[Pb2+]sat = Ksp/[Cl-]^2
+```
+
+For the aqueous chloride complexes:
+
+```text
+Pb2+ + nCl- = PbCln^(2-n)
+```
+
+the app uses the stored overall beta values:
+
+```text
+[PbCln^(2-n)] = beta_n [Pb2+][Cl-]^n
+```
+
+At each free chloride value, the all-dissolved lead distribution is first
+calculated from:
+
+```text
+D = sum(beta_n[Cl-]^n)
+[Pb2+]all-dissolved = [Pb]total/D
+```
+
+If this all-dissolved value is below the saturation cap, no solid is present.
+If it exceeds the saturation cap, free Pb2+ is set to `[Pb2+]sat` and the
+dissolved complex concentrations are recalculated:
+
+```text
+[PbCln^(2-n)]sat = beta_n [Pb2+]sat [Cl-]^n
+```
+
+The remaining lead is assigned to the solid line:
+
+```text
+[PbCl2(s)] as Pb = [Pb]total - sum([PbCln^(2-n)]sat)
+```
+
+The y-axis reports each species as a fraction of total analytical Pb. Hover
+values report the underlying molar concentrations.
+
+## Meissner Mixed-Electrolyte Activities
+
+The Meissner tab follows the notation of Meissner's mixed-electrolyte paper.
+Inputs are interpreted as molalities, because the method is written on the
+molal scale.
+
+For each ion:
+
+```text
+I_i = 0.5 m_i z_i^2
+I_T = sum(I_i)
+```
+
+The tab applies Meissner's empirical temperature correction over 25-120 °C:
+
+```text
+q_t = q_25[1 - 0.0027(t - 25) / |z_i z_j|]
+```
+
+For a pure cation-anion pair, the tab uses Meissner's reduced activity
+coefficient:
+
+```text
+Gamma = gamma_mean^(1 / |z+ z-|)
+```
+
+with equation 4:
+
+```text
+Gamma = [1 + B(1 + 0.1I)^q - B] Gamma*
+B = 0.75 - 0.065q
+log10(Gamma*) = -0.5107 I^0.5 / (1 + C I^0.5)
+C = 1 + 0.055q exp(-0.023I^3)
+```
+
+For mixed electrolytes, the app first calculates the pure cross-pair reduced
+activity coefficient `Gamma^o` at the total ionic strength of the mixed
+solution. The reduced coefficients are then combined with Meissner's weighted
+logarithmic rule:
+
+```text
+V_ij = 0.5(z_i + z_j)^2 / (z_i z_j)
+
+log10 Gamma_ij =
+  [z_i sum_over_anions(I_n V_i,n log10 Gamma^o_i,n)
+   + z_j sum_over_cations(I_m V_m,j log10 Gamma^o_m,j)]
+  / [(z_i + z_j) I_T]
+```
+
+When all required cross-pair q values are available:
+
+```text
+gamma_mean,ij = Gamma_ij,mix^|z_i z_j|
+```
+
+The mean salt activity reported by the tab is:
+
+```text
+a_pm,ij = (m_i^nu_i m_j^nu_j)^(1/nu) gamma_mean,ij
+```
+
+The full anhydrous salt activity is also reported:
+
+```text
+a_ij = m_i^nu_i m_j^nu_j gamma_mean,ij^nu
+```
+
+Hydrate activities can be added later by multiplying the full salt activity by
+`a_w^n`.
+
+The embedded NiCl2 q value is fitted to the supplied 1.5 molal NiCl2 reference
+point:
+
+```text
+gamma_pm(NiCl2, 1.5 m) = 0.684
+q25(NiCl2) = 2.329
+```
+
+Water activity is estimated from the Gibbs-Duhem integral for each
+hypothetical pure electrolyte line. Written in natural logarithms, the
+implemented form is:
+
+```text
+-55.5 ln(a_w) = (2 / |z_i z_j|)
+  [I + integral_0^I I dln(Gamma)]
+```
+
+The mixed water activity uses Meissner's `W_ij` weights and `r` correction:
+
+```text
+W_ij = 2 V_ij I_i I_j / I_T^2
+
+log10(a_w,mix) = sum_i sum_j W_ij log10(a^o_w,ij) + r
+
+r = 0.0156 [
+  I_T / ((sum_m I_m)(sum_n I_n))
+    sum_i sum_j W_ij I_i I_j / (z_i z_j)
+  - sum_i I_i / z_i^2
+  - sum_j I_j / z_j^2
+]
+```
+
+where `a^o_w,ij` is the hypothetical pure-solution water activity for each
+cross-pair calculated at the total ionic strength. The water-activity
+calculation is a numerical implementation of the paper equation and should be
+treated as a screening estimate, especially at high ionic strength.
